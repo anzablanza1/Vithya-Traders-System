@@ -42,6 +42,10 @@
  *    whichever file loaded last won, so the register pull broke depending on file order. The Supabase one
  *    is now apiRegisterSb_ and api=register routes by its parameters (offset → Supabase; meta/from/sinceId → Sheet).
  *  - every V1.1 write route returns the fresh V1.1 data (v11) in the same reply — one round trip per save.
+ *
+ * [server 2.9 · V1.1.11] (2026-10) — additive only:
+ *  - route requestAdd → apiRequestAdd_: adds new Pending lines to "PO Requests" (own PR number, same numbering as the request
+ *    form) — used when a PO is closed short and the owner ticks "put the balance back on Requests". Audit Log: REQUEST_ADD.
  */
 
 /* ── SECRET TOKEN ──────────────────────────────────────────────────────────────
@@ -182,7 +186,8 @@ function handleApiInner_(api, params, body){
     if (api === 'writeSheet') return json_(apiWriteSheet_(body));
     if (api === 'lotDelete') return json_(apiLotDelete_(body));
     if (api === 'audit') return json_(apiAudit_(body));
-    if (api === 'history') return json_(apiHistory_(body || params));          // [2.8 R72] edit history of one shipment / bill / PO
+    if (api === 'history') return json_(apiHistory_(body || params));
+    if (api === 'requestAdd') return json_(apiRequestAdd_(body));                // [2.9 R98 C2] balance of a closed-short PO back on Requests          // [2.8 R72] edit history of one shipment / bill / PO
     if (api === 'archive') return json_(apiArchive_());
     if (api === 'shipment') return json_((typeof apiShipment_==='function')?v11Wrap_(apiShipment_(body)):{ok:false,error:'ShipmentApi.gs not installed'});             // [V1.1-01]
     if (api === 'shipmentArrive') return json_((typeof apiShipmentArrive_==='function')?v11Wrap_(apiShipmentArrive_(body)):{ok:false,error:'ShipmentApi.gs not installed'}); // [2.1]
@@ -627,4 +632,40 @@ function archiveClosed(){
     return n;
   }
   return 0;
+}
+
+/* ===================== [server 2.9 · V1.1.11 R98 C2] BALANCE BACK ON REQUESTS =====================
+   body: { lines:[{code,name,qty,requestType,urgent,isNew,lineComment}], comment, by }
+   Writes new rows to "PO Requests" with status Pending and a new PR number (same counter as the request form).
+   Does NOT touch drafts or the names list (the request form's submitRequest does — not wanted here). */
+function apiRequestAdd_(body){
+  var lines=(body&&body.lines)||[];
+  if(!lines.length) return {ok:false,error:'no lines'};
+  if(lines.length>300) return {ok:false,error:'too many lines (max 300)'};
+  var by=String((body&&body.by)||'dashboard').trim()||'dashboard';
+  var comment=String((body&&body.comment)||'');
+  var lock=LockService.getScriptLock(); lock.waitLock(20000);
+  try{
+    var ss=SpreadsheetApp.getActiveSpreadsheet();
+    var req=ss.getSheetByName(TABS.REQ); if(!req) return {ok:false,error:'"'+TABS.REQ+'" tab not found'};
+    var st=ss.getSheetByName(TABS.SET); if(!st) return {ok:false,error:'"'+TABS.SET+'" tab not found'};
+    var tz=ss.getSpreadsheetTimeZone(), now=new Date();
+    var today=Utilities.formatDate(now,tz,'yyyyMMdd'), dt=Utilities.formatDate(now,tz,'yyyy-MM-dd HH:mm');
+    var rows=[], seq=0, po='';
+    var lastDate=String(st.getRange(2,1).getValue()||''), counter=Number(st.getRange(2,2).getValue()||0);   // A2 / B2 — same counter as the request form
+    if(lastDate!==today) counter=0;
+    counter++; po='PR-'+today+'-'+('000'+counter).slice(-3);
+    for(var i=0;i<lines.length;i++){
+      var l=lines[i]||{}, q=Number(l.qty)||0; if(!(q>0)) continue;
+      var type=String(l.requestType||'').trim(); if(['No Stock','Customer Order','Stock Planning'].indexOf(type)<0) type='Stock Planning';
+      seq++;
+      rows.push([po+'-'+seq, po, dt, by, type, l.urgent?'Yes':'No', l.isNew?'Yes':'No',
+        String(l.code||''), String(l.name||''), q, String(l.lineComment||'').slice(0,500), comment.slice(0,500), 'Pending']);
+    }
+    if(!rows.length) return {ok:false,error:'no lines with a quantity above 0'};
+    st.getRange(2,1,1,2).setValues([[today,counter]]);
+    req.getRange(req.getLastRow()+1,1,rows.length,REQ_HEADERS.length).setValues(rows);
+    try{ audit_(by,'REQUEST_ADD','Request',po,'','',rows.length+' line(s)',comment); }catch(e){}
+    return {ok:true, po:po, lineCount:rows.length};
+  } finally { lock.releaseLock(); }
 }

@@ -689,7 +689,7 @@ html[data-theme="dark"] .live-conn{background:#23201c}
     </span>
 
     <span class="nav-right"><span class="vtq"><input id="vt-q" placeholder="🔍 PO · SH · BL · LR · product  ( / )" autocomplete="off" oninput="vtQRun(this.value)" onfocus="vtQRun(this.value)" onkeydown="vtQKey(event)" onblur="setTimeout(()=>{const b=document.getElementById('vt-qr');if(b)b.style.display='none';},200)"><div id="vt-qr" class="vtq-r" style="display:none"></div></span><span id="mode-chip" class="mode-chip ops" title="Your current access level">Operations</span>
-    <span class="nav-ver" title="Purchase Intelligence V1.1 — transitional upgrade (multi-PO shipments + bills)">V1.1.10 · Vaigai</span></span>
+    <span class="nav-ver" title="Purchase Intelligence V1.1 — transitional upgrade (multi-PO shipments + bills)">V1.1.11 · Vaigai</span></span>
   </nav>
   <nav id="subnav" style="display:none"></nav>
 </header>
@@ -6604,7 +6604,7 @@ async function liveReceive(p,recId){
 function podocSetNote(id,v){const p=podocFind(id);if(!p)return;p.note=String(v||'').trim();saveSession();}
 /* [v6.3] Close a PO — it leaves live tracking but ALL data is preserved and editable in PO History.
    Different from Cancel (records a reason, keeps it live) and Delete (removes everything). */
-function poClose(id){try{vtClosedReset();}catch(e){}
+function poClose_v6(id){try{vtClosedReset();}catch(e){}
   const p=podocFind(id);if(!p)return;
   const bal=poPendingToShip(p);
   const warn=bal>0?('\n\n⚠ '+NUM(bal)+' nos are still to ship — closing now leaves them unfulfilled. Cancel the balance first if that is not intended.'):'';
@@ -6613,7 +6613,7 @@ function poClose(id){try{vtClosedReset();}catch(e){}
   _podPersist(p);liveAudit('PO_CLOSE','PO',(p.realNo||p.poId),'closed','',p.closedAt,'');
   mClose('po-detail-modal');posRender();toast((p.realNo||p.poId)+' closed — moved to PO History.');
 }
-function poReopen(id){
+function poReopen_v6(id){
   const p=podocFind(id);if(!p)return;
   if(!confirm('Reopen '+(p.realNo||p.poId)+' back into live PO tracking?'))return;
   p.closed=false;p.closedAt='';p.closedBy='';_podPersist(p);if(liveConnected())syncTrack(()=>liveMetaPush(p),'reopen');
@@ -8550,14 +8550,14 @@ function posHistory(){
         <span class="small muted" style="width:14px">${open?'▾':'▸'}</span>
         <b class="mono small">${esc(id)}</b>
         ${money?`<b class="small" style="color:var(--gst)">${esc(p.supplier||'—')}</b>`:''}
-        <span class="small muted">closed ${esc(dOnly(p.closedAt)||'')}</span>
+        <span class="small muted">closed ${esc(dOnly(p.closedAt)||'')}</span>${(()=>{const ci=poCloseInfo(p);return closeChip(ci.result)+(ci.result!=='complete'?` <span class="small">${esc(ci.reason||'no reason recorded')}</span>`:'');})()}
         <span style="flex:1"></span>
         <span class="small">${NUM(f.received)}/${NUM(f.total)} recd</span>
         ${lt!=null?`<span class="chip lite" style="font-size:.56rem">lead ${lt}d</span>`:''}
         ${dl!=null?`<span class="chip ${dl>0?'':'lite'}" style="font-size:.56rem;${dl>0?'background:var(--danger,#D93025);color:#fff;border-color:transparent':''}">${dl>0?'+'+dl+'d late':'on time'}</span>`:''}
         <button class="btn ghost sm" onclick="event.stopPropagation();poDetailOpen('${esc(p.poId)}')">open / edit ›</button></div>
       ${open?`<div style="border-top:1px solid var(--line-2);padding:10px 12px">
-        <div class="small" style="margin-bottom:6px">${funnelBar(f,{total:true})}</div>
+        ${poCloseInfoHTML(p)}<div class="small" style="margin-bottom:6px">${funnelBar(f,{total:true})}</div>
         <div class="small muted">Created ${esc(dOnly(p.createdAt)||'—')} · Sent ${esc(dOnly(p.sentAt)||'—')} · Expected ${esc(dOnly(p.expected)||'—')} · Turnaround ${tt!=null?tt+'d':'—'}</div>
         ${podLotsHTML(p)}
         <div class="small muted" style="margin-top:6px">Open the PO to edit lot quantities, item names, splits or bills — all still work on a closed PO.</div>
@@ -9050,15 +9050,15 @@ function podActionsTab(p,pr){
       ${(p.status!=='received'&&p.status!=='closed'&&poFromRequest(p))?`<button class="btn ghost sm" title="cancel and send the lines back to requests" onclick="podocCancel('${esc(p.poId)}')">↩ Cancel → requests</button>`:''}
       ${p.closed
         ?`<button class="btn ghost sm" title="bring back into live tracking" onclick="poReopen('${esc(p.poId)}')">↺ Reopen</button>`
-        :`<button class="btn sm" style="background:#5B4B8A;border-color:#5B4B8A" title="done — move to PO History" onclick="poClose('${esc(p.poId)}')">✓ Close PO</button>`}
+        :`<button class="btn sm" style="background:#5B4B8A;border-color:#5B4B8A" title="checks what is done, then closes it as Completed, Closed short or Cancelled" onclick="poClose('${esc(p.poId)}')">✓ Close PO…</button>`}
       <button class="btn ghost sm" style="border-color:var(--non);color:var(--non)" title="Delete this PO and ALL its data permanently" onclick="podocDelete('${esc(p.poId)}')">🗑 Delete</button>
       </div></div>`;
-  return docFields+bulk+acts;
+  return poCloseInfoHTML(p)+docFields+bulk+acts;
 }
 
 function podNotesHTML(p){
   const notes=(p.notes||[]);const t0=new Date().toISOString().slice(0,10);
-  const noteRow=(n,idx)=>n.kind?`<div class="small" style="padding:3px 0;border-bottom:1px dashed var(--line-2)">${n.kind==='call'?(FU_OUT[n.outcome]||['📞'])[0]:'🧾'} <span class="muted mono" style="font-size:.62rem">${esc(n.at||'')}</span> ${esc(n.text||'')} <span class="muted">${esc(n.by||'')}</span></div>`:`<div class="small" style="display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px dashed var(--line-2);${n.done?'opacity:.55':''}">
+  const noteRow=(n,idx)=>n.kind?`<div class="small" style="padding:3px 0;border-bottom:1px dashed var(--line-2)"><span class="muted mono" style="font-size:.62rem">${esc(n.at||'')}</span> ${noteKindLine(n)} <span class="muted">${esc(n.by||'')}</span></div>`:`<div class="small" style="display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px dashed var(--line-2);${n.done?'opacity:.55':''}">
      <input type="checkbox" ${n.done?'checked':''} onchange="podNoteToggle('${esc(p.poId)}',${idx})" title="mark done">
      <input type="date" class="po-in" value="${esc(n.due||'')}" style="width:120px" title="follow-up date" onchange="podNoteEdit('${esc(p.poId)}',${idx},'due',this.value)">
      <span class="muted mono" style="font-size:.62rem">${esc((n.at||'').slice(0,10))}</span>
@@ -10427,6 +10427,222 @@ function v11LineMsGap(l){const out={blank:0,fill:0,none:0};
     if(+l[M]>0&&+l[S]>0)return;out.blank++;const d=v11DefMS(l.shipmentId,l.canon,ln);
     if((+l[M]>0||+d.mrp>0)&&(+l[S]>0||+d.sp>0))out.fill++;else out.none++;});return out;}
 
+/* ===================== [V1.1.11 R98 · C1 C2 C7] CLOSE A PO WITH A RESULT, A REASON AND A RECORD OF WHAT WAS NOT DONE =====================
+   Owner decisions 14 Oct 2026:
+   • Every close is recorded as ✅ Completed (everything ordered arrived), ⚠ Closed short (some came) or ✕ Cancelled (nothing shipped).
+   • Closed short / Cancelled need a reason; the balance that never shipped is cancelled per product (so it does not stay "pending").
+   • Closing is blocked while goods are on the way, arrived goods are not on a bill, or a bill is not done in Vasy —
+     Management can close anyway with a note.
+   • Purchase team and Management close; only Management reopens (with a reason; the cancelled balance can be put back).
+   • C1 Today: "Maybe not needed — came on another PO" (same product arrived on another PO after this one was sent).
+   • C2 every short close asks whether to put the balance back on Requests (server 2.9 route requestAdd).
+   • C7 All POs: tick several → one Close window, one reason.
+   The record is a note {kind:'close'} in the PO's notes (PO Meta) — no new sheet columns. */
+const CLOSE_REASONS=[   // [R98] one place — the owner's wording goes here
+  {k:'otherpo',label:'Got enough from another PO',link:'need'},
+  {k:'cantsupply',label:'Supplier cannot supply',back:true},
+  {k:'price',label:'Price or terms changed'},
+  {k:'needgone',label:'Need is gone'},
+  {k:'duplicate',label:'Duplicate PO / made by mistake',link:'opt'},
+  {k:'shortok',label:'Short supply accepted'},
+  {k:'moved',label:'Moved to a new PO',link:'need'},
+  {k:'other',label:'Other',note:'need'}];
+const CLOSE_RES={complete:['✅ Completed','#1E7A46'],short:['⚠ Closed short','#A4561E'],cancel:['✕ Cancelled','#B3261E']};
+function closeRes(k){return CLOSE_RES[k]||['Closed','#6B6359'];}
+function closeChip(k){const r=closeRes(k);return `<span class="chip" style="font-size:.6rem;background:${r[1]};color:#fff;border-color:transparent">${r[0]}</span>`;}
+function poFamilyIds(p){const ids=new Set([p.poId]);(p.splitInto||[]).forEach(c=>ids.add(c));(PODOCS||[]).forEach(x=>{if(x&&x.parentPoId===p.poId)ids.add(x.poId);});return ids;}
+function closeFindPo(v){v=String(v||'').trim();if(!v)return null;const t=x=>String(x||'').trim().toLowerCase();
+  const p=(PODOCS||[]).find(x=>x&&(t(fuNo(x))===t(v)||t(x.poId)===t(v)||t(x.realNo)===t(v)));return p?(fuTop(p)||p):null;}
+
+/* ---------- the check ---------- */
+function poCloseCheck(p0){const p=fuTop(p0)||p0;const ids=poFamilyIds(p);const no=fuNo(p);
+  const lines=[],tot={ord:0,canc:0,transit:0,recv:0,bal:0,exc:0};
+  poUnitLines(p).forEach(u=>{const f=lineFunnel(u.doc,u.di);const bal=r3((f.created||0)+(f.sent||0)+(f.pending||0));
+    const row={d:u.doc.poId,i:u.di,c:v11Canon(u.l.code),code:u.l.code,n:prodName(u.l.code,u.l.name),ord:+u.l.qty||0,canc:f.cancelled,transit:f.shipped,recv:f.received,bal,exc:f.excess,reqIds:(u.l.reqLineIds||[]).slice()};
+    lines.push(row);tot.ord+=row.ord;tot.canc+=row.canc;tot.transit+=row.transit;tot.recv+=row.recv;tot.bal+=bal;tot.exc+=row.exc;});
+  const transit=[],noBill=[],notVasy=[],seenB=new Set();
+  (V11.shipments||[]).forEach(s=>{if(s.status==='Cancelled'||!v11ShipPos(s.shipmentId).some(x=>ids.has(x)))return;const lbl=s.shipmentNo||s.shipmentId;
+    if(!s.arrivedAt){transit.push(lbl);return;}
+    if(v11BillState(s.shipmentId)==='none')noBill.push(lbl);
+    v11ShipBills(s.shipmentId).forEach(b=>{if(seenB.has(b.billId))return;seenB.add(b.billId);if(v11BillStage(b).key!=='billed')notVasy.push(b.billNo||b.billId);});});
+  [p].concat((PODOCS||[]).filter(x=>x&&x.parentPoId===p.poId)).forEach(d=>(d.lots||[]).forEach(L=>{if(typeof v11Lot==='function'&&v11Lot(L))return;
+    const st=lotStatus(L),lbl='lot '+lotDisplayId(d,L);if(st==='transit')transit.push(lbl);else if(st!=='uploaded')notVasy.push(lbl+' (MI not uploaded)');}));
+  const todos=fuTodos(p).length;
+  const shippedAny=(tot.recv+tot.transit)>0.0005||transit.length>0||noBill.length>0;
+  const result=tot.bal<=0.0005?'complete':(shippedAny?'short':'cancel');
+  const blockers=[...transit.map(x=>'On the way: '+x),...noBill.map(x=>'Arrived, not on a bill: '+x),...notVasy.map(x=>'Not done in Vasy: '+x)];
+  const steps=[];if(tot.bal>0.0005)steps.push(NUM(r3(tot.bal))+' nos never shipped ('+lines.filter(l=>l.bal>0.0005).length+' product(s))');
+  blockers.forEach(b=>steps.push(b));if(todos)steps.push(todos+' open to-do(s)');
+  return {p,no,lines,tot,transit,noBill,notVasy,todos,result,blockers,steps};}
+
+/* ---------- entry points ---------- */
+function closeCan(){if(typeof VT_VIEW!=='undefined'&&VT_VIEW){try{vtViewMsg();}catch(e){}return false;}
+  if(!navOK('buyer')){toast('Closing a PO is for the Purchase team and Management.');return false;}return true;}
+// every "✓ Close" button: a PO with everything done closes after one OK; anything else opens the Close window
+function poClose(id){if(!closeCan())return;const p0=podocFind(id);if(!p0)return;const c=poCloseCheck(p0);if(c.p.closed){toast(c.no+' is already closed.');return;}
+  if(c.result==='complete'&&!c.blockers.length){
+    if(!confirm('Close '+c.no+'?\n\nEverything ordered has arrived and is done in Vasy'+(c.todos?' — '+c.todos+' open to-do(s) will be ticked off':'')+'.\nIt is recorded as ✅ Completed and moves to PO History.'))return;
+    closeApply([c],{});try{mClose('po-detail-modal');}catch(e){}toast(c.no+' closed — ✅ Completed.');return;}
+  closeOpen([id]);}
+let CLOSE_CTX=null;
+function closeOpen(ids,pre){if(!closeCan())return;
+  const ps=[...new Set((ids||[]).map(id=>{const p=podocFind(id);return p?(fuTop(p)||p).poId:null;}).filter(Boolean))].map(podocFind).filter(p=>p&&!p.closed);
+  if(!ps.length){toast('Nothing to close.');return;}
+  CLOSE_CTX={ids:ps.map(p=>p.poId),reason:(pre&&pre.reason)||'',link:(pre&&pre.link)||'',note:'',override:'',back:false,backSet:false};
+  let m=document.getElementById('close-modal');
+  if(!m){m=document.createElement('div');m.className='modal-bg';m.id='close-modal';m.innerHTML='<div class="modal" style="max-width:780px"><div id="close-body"></div></div>';document.body.appendChild(m);}
+  closePaint();v11Front('close-modal');}
+function closeSet(k,v){if(!CLOSE_CTX)return;CLOSE_CTX[k]=v;if(k==='reason'&&!CLOSE_CTX.backSet){const R=CLOSE_REASONS.find(r=>r.k===v);CLOSE_CTX.back=!!(R&&R.back);}closePaint();}
+function closeLinkOpts(L){const mine=new Set(L.map(c=>c.p.poId));const prods=new Set();L.forEach(c=>c.lines.forEach(l=>prods.add(l.c)));
+  return (PODOCS||[]).filter(p=>p&&!p.parentPoId&&!mine.has(p.poId)).map(p=>{let n=0;poUnitLines(p).forEach(u=>{if(prods.has(v11Canon(u.l.code)))n++;});return {p,n};})
+    .filter(x=>x.n>0).sort((a,b)=>b.n-a.n||String(b.p.createdAt||'').localeCompare(String(a.p.createdAt||''))).slice(0,40)
+    .map(x=>({v:fuNo(x.p),t:fuNo(x.p)+(v11IsOps()?'':' · '+(x.p.supplier||''))+' · '+x.n+' same product(s)'+(x.p.closed?' · closed':'')}));}
+function closePaint(){const C=CLOSE_CTX;const el=document.getElementById('close-body');if(!C||!el)return;
+  const mg=navOK('mgmt');const L=C.ids.map(id=>poCloseCheck(podocFind(id)));C._L=L;const one=L.length===1?L[0]:null;
+  const needReason=L.some(c=>c.result!=='complete');const blocked=L.filter(c=>c.blockers.length);
+  const R=CLOSE_REASONS.find(r=>r.k===C.reason);const balAll=r3(L.reduce((a,c)=>a+(c.result!=='complete'?c.tot.bal:0),0));
+  const nBalP=L.reduce((a,c)=>a+(c.result!=='complete'?c.lines.filter(l=>l.bal>0.0005).length:0),0);
+  const th='style="text-align:right"';
+  const table=one?`<div style="overflow:auto;max-height:34vh"><table class="sp-tbl"><thead><tr><th>Product</th><th ${th}>Ordered</th><th ${th}>Received</th><th ${th}>On the way</th><th ${th}>Never shipped</th><th ${th}>Cancelled before</th></tr></thead><tbody>${
+      one.lines.map(l=>`<tr><td class="small">${esc(l.n)}<div class="mono small muted">${esc(l.c)}</div></td><td class="r num">${NUM(l.ord)}</td><td class="r num">${NUM(l.recv)}</td><td class="r num">${l.transit?NUM(l.transit):'—'}</td><td class="r num" style="${l.bal>0.0005?'color:var(--non);font-weight:700':''}">${l.bal>0.0005?NUM(l.bal):'—'}</td><td class="r num">${l.canc?NUM(l.canc):'—'}</td></tr>`).join('')}</tbody></table></div>`
+    :`<div style="overflow:auto;max-height:40vh"><table class="sp-tbl"><thead><tr><th>PO</th><th>Result</th><th ${th}>Received / ordered</th><th>Not done</th></tr></thead><tbody>${
+      L.map(c=>`<tr><td class="small"><b class="mono">${esc(c.no)}</b> <span class="muted">${supMask(c.p)}</span></td><td>${closeChip(c.result)}</td><td class="r num">${NUM(c.tot.recv)} / ${NUM(c.tot.ord)}</td><td class="small">${c.blockers.length?`<span style="color:var(--non)">⛔ ${esc(c.blockers.join(' · '))}</span>`:esc(c.steps.join(' · ')||'—')}</td></tr>`).join('')}</tbody></table></div>`;
+  const steps=one?(one.steps.length?`<div class="small" style="margin:8px 0"><b>Steps not done</b> <span class="muted">— saved with the close</span><ul style="margin:4px 0 0 18px;padding:0">${one.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`
+      :`<div class="small" style="margin:8px 0;color:var(--ok)">✓ Every step is done.</div>`):'';
+  const block=blocked.length?`<div class="small" style="margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--non);background:rgba(179,38,30,.06)">
+      <b style="color:var(--non)">⛔ ${one?'Not ready to close':blocked.length+' of these are not ready to close'}</b> — goods on the way, goods not on a bill, or a bill not done in Vasy.
+      ${one?`<ul style="margin:4px 0 0 18px;padding:0">${one.blockers.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
+      <div style="margin-top:6px">${mg?`Management can close anyway — say why (kept with the close): <input class="po-in" id="close-ovr" style="width:100%;margin-top:4px" value="${esc(C.override)}" placeholder="e.g. goods lost in transit, bill done outside Vasy…" oninput="CLOSE_CTX.override=this.value">`
+        :`Finish these first, or ask Management to close it.${one?'':' The others can be closed now — blocked ones are skipped.'}`}</div></div>`:'';
+  const reason=needReason?`<div class="filters" style="align-items:flex-end;margin:8px 0">
+      <div class="f"><label>Why${one?'':' (for the ones not completed)'} *</label><select class="po-in" id="close-reason" style="min-width:250px;max-width:100%" onchange="closeSet('reason',this.value)"><option value="">— choose —</option>${CLOSE_REASONS.map(r=>`<option value="${r.k}"${r.k===C.reason?' selected':''}>${esc(r.label)}</option>`).join('')}</select></div>
+      ${R&&R.link?`<div class="f"><label>Which PO${R.link==='need'?' *':''}</label><input class="po-in" id="close-link" list="close-pol" style="width:170px" value="${esc(C.link)}" placeholder="PO number" oninput="CLOSE_CTX.link=this.value.trim()"><datalist id="close-pol">${closeLinkOpts(L).map(o=>`<option value="${esc(o.v)}">${esc(o.t)}</option>`).join('')}</datalist></div>`:''}
+      <div class="f" style="flex:1;min-width:200px"><label>Note${R&&R.note==='need'?' *':''}</label><input class="po-in" id="close-note" style="width:100%" value="${esc(C.note)}" oninput="CLOSE_CTX.note=this.value"></div></div>`:'';
+  const back=(needReason&&balAll>0.0005)?`<label class="small" style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" id="close-back" ${C.back?'checked':''} onchange="CLOSE_CTX.back=this.checked;CLOSE_CTX.backSet=true">
+      Put the balance back on <b>Requests</b> to order again — ${NUM(balAll)} nos, ${nBalP} product line(s)</label>`:'';
+  const res=one?one.result:'';const go=one?(res==='complete'?'✓ Close — Completed':res==='short'?'⚠ Close short':'✕ Cancel PO'):'✓ Close '+L.length+' POs';
+  el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0">${one?'Close '+esc(one.no):'Close '+L.length+' POs'}</h3>${one?closeChip(one.result)+` <span class="small muted">${supMask(one.p)}</span>`:''}<span style="flex:1"></span><button class="btn ghost sm" onclick="mClose('close-modal')">✕</button></div>
+    <div class="small muted" style="margin-bottom:8px">${one?(res==='complete'?'Everything ordered has arrived.':res==='short'?'Some goods came, not all — the balance that never shipped is cancelled and the reason is kept.':'Nothing was shipped — the whole PO is cancelled and the reason is kept.'):'Each PO gets its own result; one reason covers the ones not completed.'} It moves to Analyse › PO History.</div>
+    ${table}${steps}${block}${reason}${back}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn ghost sm" onclick="mClose('close-modal')">Keep it open</button><button class="btn sm" id="close-go" style="background:#5B4B8A;border-color:#5B4B8A" onclick="closeDo()">${go}</button></div>`;}
+
+/* ---------- do it ---------- */
+async function closeDo(){const C=CLOSE_CTX;if(!C)return;if(!closeCan())return;
+  const L=C.ids.map(id=>poCloseCheck(podocFind(id)));const mg=navOK('mgmt');const ov=String(C.override||'').trim();
+  let go=L.filter(c=>!c.blockers.length);const blk=L.filter(c=>c.blockers.length);
+  if(blk.length){if(mg&&ov)go=go.concat(blk);
+    else if(L.length===1){toast(mg?'Say why you are closing anyway (Management note).':'Not ready — finish those steps first, or ask Management.');return;}}
+  if(!go.length){toast('None of these can be closed yet.');return;}
+  const needReason=go.some(c=>c.result!=='complete');const R=CLOSE_REASONS.find(r=>r.k===C.reason);   // only the POs that will close
+  if(needReason&&!R){toast('Choose why — a reason is needed when not everything arrived.');return;}
+  let linkP=null;
+  if(needReason&&R&&R.link){const v=String(C.link||'').trim();
+    if(v){linkP=closeFindPo(v);if(!linkP){toast('PO "'+v+'" not found — pick one from the list.');return;}if(C.ids.includes(linkP.poId)){toast('Pick the OTHER PO, not the one being closed.');return;}}
+    else if(R.link==='need'){toast('Which PO? Pick the other PO.');return;}}
+  if(needReason&&R&&R.note==='need'&&!String(C.note||'').trim()){toast('Type the reason in the note.');return;}
+  const out=closeApply(go,{reason:R||null,note:String(C.note||'').trim(),link:linkP,override:ov,back:!!C.back});
+  try{C.ids.forEach(id=>FUND_SEL.delete(id));}catch(e){}
+  CLOSE_CTX=null;mClose('close-modal');try{mClose('po-detail-modal');}catch(e){}
+  const cnt={};out.done.forEach(d=>{cnt[d.result]=(cnt[d.result]||0)+1;});
+  toast((go.length===1?out.done[0].no+' closed — '+closeRes(out.done[0].result)[0]:go.length+' PO(s) closed — '+Object.keys(cnt).map(k=>cnt[k]+' '+closeRes(k)[0]).join(', '))+(blk.length&&!(mg&&ov)?' · '+blk.length+' not ready, left open':''));
+  if(out.backLines.length)await closeBackToReq(out.backLines,R?R.label:'',out.snaps);
+  try{posRender();}catch(e){}}
+function closeApply(L,o){const by=vtBy(),T=t8(),at=nowStamp();const backLines=[],done=[],snaps=[];
+  L.forEach(c=>{const p=c.p,short=c.result!=='complete',touched=new Set();
+    const snap={kind:'close',done:true,due:'',at,by,date:T,result:c.result,
+      reason:short&&o.reason?o.reason.label:'',rk:short&&o.reason?o.reason.k:'',note:short?(o.note||''):'',
+      link:short&&o.link?fuNo(o.link):'',linkId:short&&o.link?o.link.poId:'',override:c.blockers.length?(o.override||''):'',
+      steps:c.steps.slice(),tot:{o:r3(c.tot.ord),r:r3(c.tot.recv),t:r3(c.tot.transit),b:r3(c.tot.bal),c:r3(c.tot.canc)},
+      lines:c.lines.map(l=>({d:l.d,i:l.i,c:l.c,o:l.ord,r:l.recv,t:l.transit,x:short?r3(l.bal):0}))};
+    if(short){c.lines.forEach(l=>{if(!(l.bal>0.0005))return;const d=podocFind(l.d);const ln=d&&d.lines[l.i];if(!ln)return;
+        ln.cancelledQty=r3((+ln.cancelledQty||0)+l.bal);ln.cancelReason=snap.reason;ln.cancelledAt=T;touched.add(d.poId);
+        if(o.back)backLines.push({code:l.code,c:l.c,name:l.n,qty:r3(l.bal),po:c.no,poId:p.poId,reqIds:l.reqIds});});
+      p.cancelReason=snap.reason+(snap.note?' — '+snap.note:'');p.cancelledAt=T;}
+    (p.notes||[]).forEach(n=>{if(n&&!n.kind&&!n.done)n.done=true;});p.snoozeUntil='';
+    p.notes=p.notes||[];p.notes.push(snap);snaps.push(snap);
+    p.closed=true;p.closedAt=T;p.closedBy=by;
+    touched.forEach(id=>{const d=podocFind(id);if(d&&d!==p){try{poStatusRecompute(d);}catch(e){}_podPersist(d);}});
+    try{poStatusRecompute(p);}catch(e){}_podPersist(p);
+    if(snap.linkId){const q=podocFind(snap.linkId);if(q){q.notes=q.notes||[];q.notes.push({kind:'covers',done:true,due:'',at,by,po:c.no,poId:p.poId});_podPersist(q);}}
+    try{liveAudit('PO_CLOSE','PO',c.no,'result','',closeRes(c.result)[0].replace(/^\S+\s/,''),[snap.reason,snap.note,snap.link&&('covered by '+snap.link),snap.override&&('closed anyway: '+snap.override)].filter(Boolean).join(' · '));}catch(e){}
+    done.push({no:c.no,result:c.result});});
+  try{vtClosedReset();}catch(e){}try{COVER_IDX.at=0;}catch(e){}try{saveSession();}catch(e){}
+  try{posRender();}catch(e){}try{navBadgeDirty();}catch(e){}
+  return {done,backLines,snaps};}
+async function closeBackToReq(lines,why,snaps){
+  const rq=lines.map(b=>{const r0=(b.reqIds||[]).map(id=>(typeof REQ!=='undefined'?REQ:[]).find(r=>r.lineId===id)).find(Boolean);const isNew=/^NEW:/i.test(String(b.code||''));
+    return {code:isNew?'':b.c,name:b.name,qty:b.qty,requestType:(r0&&r0.requestType)||'Stock Planning',urgent:false,isNew,lineComment:'Balance of '+b.po+' (closed short'+(why?' — '+why:'')+')'};});
+  const fail=msg=>{alert('The PO is closed, but the balance could not be put back on Requests'+(msg?' ('+msg+')':'')+'.\n\nAdd these on the Requests form:\n'+rq.map(x=>'• '+x.name+' × '+NUM(x.qty)).join('\n'));return {ok:false};};
+  if(!liveConnected())return fail('this PC is not connected to the live sheet');
+  let r=null;try{r=await vtApiPost({api:'requestAdd',lines:rq,by:vtBy(),comment:'Re-order from closed PO(s)'});}catch(e){r={ok:false,error:String(e&&e.message||e)};}
+  if(!(r&&r.ok))return fail(r&&r.error&&/unknown api/i.test(r.error)?'the Apps Script needs server 2.9':(r&&r.error)||'');
+  (snaps||[]).forEach(s=>{if(s.result!=='complete'&&s.lines.some(l=>l.x>0)){s.back={pr:r.po,n:r.lineCount};const p=(PODOCS||[]).find(x=>x&&(x.notes||[]).includes(s));if(p)_podPersist(p);}});
+  toast(r.lineCount+' line(s) back on Requests as '+r.po+'.');try{if(typeof liveSync==='function')liveSync();}catch(e){}return r;}
+
+/* ---------- reopen (Management) ---------- */
+function poReopen(id){if(typeof VT_VIEW!=='undefined'&&VT_VIEW){try{vtViewMsg();}catch(e){}return;}
+  if(!navOK('mgmt')){toast('Only Management can reopen a closed PO.');return;}
+  const p0=podocFind(id);if(!p0)return;const p=fuTop(p0)||p0;if(!p.closed){toast(fuNo(p)+' is not closed.');return;}
+  const why=window.prompt('Reopen '+fuNo(p)+' back into live tracking?\n\nWhy? (kept in its history)','');if(why===null)return;
+  if(!String(why).trim()){toast('A reason is needed to reopen.');return;}
+  const last=[...(p.notes||[])].reverse().find(n=>n&&n.kind==='close');
+  const canc=last&&last.lines?r3(last.lines.reduce((a,l)=>a+(+l.x||0),0)):0;let restored=0;
+  if(canc>0&&confirm('When it was closed, '+NUM(canc)+' nos that never shipped were cancelled.\n\nOK = put them back as pending (expected again)\nCancel = keep them cancelled')){
+    last.lines.forEach(l=>{if(!(+l.x>0))return;const d=podocFind(l.d);const ln=d&&d.lines[l.i];if(!ln)return;
+      ln.cancelledQty=Math.max(0,r3((+ln.cancelledQty||0)-l.x));if(!(ln.cancelledQty>0)){ln.cancelReason='';ln.cancelledAt='';}restored+=+l.x;
+      if(d!==p){try{poStatusRecompute(d);}catch(e){}_podPersist(d);}});
+    if(restored&&p.cancelReason===(last.reason+(last.note?' — '+last.note:''))){p.cancelReason='';p.cancelledAt='';}}
+  p.notes=p.notes||[];p.notes.push({kind:'reopen',done:true,due:'',at:nowStamp(),by:vtBy(),text:String(why).trim(),restored:r3(restored)});
+  p.closed=false;p.closedAt='';p.closedBy='';try{poStatusRecompute(p);}catch(e){}_podPersist(p);
+  liveAudit('PO_REOPEN','PO',fuNo(p),'closed','closed','open',String(why).trim()+(restored?' · '+NUM(restored)+' nos back to pending':''));
+  try{vtClosedReset();}catch(e){}try{mClose('po-detail-modal');}catch(e){}posRender();toast(fuNo(p)+' reopened'+(restored?' — '+NUM(restored)+' nos expected again':'')+'.');}
+
+/* ---------- the close record, shown in the PO window and PO History ---------- */
+function poCloseInfo(p0){const p=fuTop(p0)||p0;const n=[...(p.notes||[])].reverse().find(x=>x&&x.kind==='close');
+  if(n)return Object.assign({derived:false},n);
+  const f=poFunnel(p);const bal=(f.created||0)+(f.sent||0)+(f.pending||0);
+  return {derived:true,result:(f.received+f.shipped)<=0.0005?'cancel':((bal>0.0005||f.cancelled>0.0005)?'short':'complete'),reason:p.cancelReason||'',note:'',at:p.closedAt||'',by:p.closedBy||'',steps:[]};}
+function poCloseInfoHTML(p0){const p=fuTop(p0)||p0;const cov=(p.notes||[]).filter(n=>n&&n.kind==='covers');const re=(p.notes||[]).filter(n=>n&&n.kind==='reopen');
+  if(!p.closed&&!cov.length&&!re.length)return '';
+  const poA=(no,id)=>`<a class="linky mono" style="font-weight:700" onclick="poDetailOpen('${esc(id)}')">${esc(no)}</a>`;
+  let h='';
+  if(p.closed){const ci=poCloseInfo(p);
+    h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${closeChip(ci.result)}<b class="small">${ci.result==='complete'?'Closed — everything arrived':esc(ci.reason||'no reason recorded')}</b>
+        ${ci.link?`<span class="small">· covered by ${poA(ci.link,ci.linkId||ci.link)}</span>`:''}<span class="small muted">· ${esc(dOnly(ci.at)||ci.at||'')} ${esc(ci.by||'')}</span></div>
+      ${ci.note?`<div class="small" style="margin-top:3px">${esc(ci.note)}</div>`:''}
+      ${ci.override?`<div class="small" style="margin-top:3px;color:var(--non)">Closed although not ready — ${esc(ci.override)}</div>`:''}
+      ${(ci.steps||[]).length?`<div class="small" style="margin-top:4px"><b>Not done when closed:</b> ${esc(ci.steps.join(' · '))}</div>`:''}
+      ${ci.back?`<div class="small muted" style="margin-top:3px">Balance put back on Requests as ${esc(ci.back.pr)} (${ci.back.n} line(s))</div>`:''}
+      ${ci.derived?`<div class="small muted" style="margin-top:3px">Closed before results were recorded — result worked out from the quantities.</div>`:''}`;}
+  if(cov.length)h+=`<div class="small" style="margin-top:4px">Also covers ${cov.map(n=>poA(n.po,n.poId)).join(', ')} (closed because this PO delivered).</div>`;
+  if(re.length)h+=`<div class="small muted" style="margin-top:4px">${re.map(n=>`↺ reopened ${esc(n.at||'')} by ${esc(n.by||'')} — ${esc(n.text||'')}${n.restored?' · '+NUM(n.restored)+' nos expected again':''}`).join('<br>')}</div>`;
+  return `<div class="card" style="padding:10px 12px;margin-bottom:10px;border-left:4px solid ${p.closed?closeRes(poCloseInfo(p).result)[1]:'#5B4B8A'}">${h}</div>`;}
+
+/* ---------- C1 · the same product came on another PO ---------- */
+let COVER_IDX={at:0,m:null};
+function coverArrivals(){if(COVER_IDX.m&&Date.now()-COVER_IDX.at<3000)return COVER_IDX.m;const m=new Map();
+  const add=(c,top,q,d)=>{if(!c||!top||!(q>0)||!d)return;let a=m.get(c);if(!a){a=[];m.set(c,a);}a.push({top,q,d});};
+  (V11.shipments||[]).forEach(s=>{if(s.status==='Cancelled'||!s.arrivedAt)return;const d=dOnly(s.arrivedAt);
+    v11ShipAllocs(s.shipmentId).forEach(a=>{if(!a.poNumber)return;const p=podocFind(a.poNumber);if(!p)return;add(a.canon,(fuTop(p)||p).poId,+a.qty||0,d);});});
+  (PODOCS||[]).forEach(d=>{if(!d)return;(d.lots||[]).forEach(L=>{if((typeof v11Lot==='function'&&v11Lot(L))||!L.receivedAt)return;const top=(fuTop(d)||d).poId;
+    (L.lines||[]).forEach(x=>add(v11Canon(x.code),top,+x.qty||0,dOnly(L.receivedAt)));});});
+  COVER_IDX={at:Date.now(),m};return m;}
+function coverHints(){const out=[];const A=coverArrivals();
+  (PODOCS||[]).filter(p=>p&&!p.parentPoId&&!p.closed).forEach(p=>{const since=dOnly(p.sentAt)||dOnly(p.createdAt)||'';
+    const ok=new Set((p.notes||[]).filter(n=>n&&n.kind==='covok').map(n=>n.c));
+    poUnitLines(p).forEach(u=>{const c=v11Canon(u.l.code);if(!c||ok.has(c))return;const f=lineFunnel(u.doc,u.di);
+      const bal=(f.created||0)+(f.sent||0)+(f.pending||0);if(!(bal>0.0005)||f.shipped>0||f.received>0)return;   // this PO is not delivering this product
+      const arr=(A.get(c)||[]).filter(x=>x.top!==p.poId&&(!since||x.d>=since));if(!arr.length)return;
+      const q=arr.reduce((a,x)=>a+x.q,0),last=arr.map(x=>x.d).sort().slice(-1)[0],other=podocFind(arr.sort((a,b)=>b.d.localeCompare(a.d))[0].top);
+      out.push({p,c,name:prodName(u.l.code,u.l.name),bal,q,last,other});});});
+  return out;}
+function poCoverKeep(poId,c){const p=podocFind(poId);if(!p)return;p.notes=p.notes||[];p.notes.push({kind:'covok',c,at:nowStamp(),by:vtBy(),done:true,due:''});
+  _podPersist(p);COVER_IDX.at=0;posRender();try{navBadgeDirty();}catch(e){}toast('Kept — '+fuNo(p)+' will not be suggested for this product again.');}
+function noteKindLine(n){if(n.kind==='call')return (FU_OUT[n.outcome]||['📞'])[0]+' '+esc(n.text||'');
+  if(n.kind==='close')return closeChip(n.result)+' '+esc([n.reason,n.note,n.link&&('covered by '+n.link)].filter(Boolean).join(' · ')||'closed');
+  if(n.kind==='reopen')return '↺ reopened — '+esc(n.text||'');if(n.kind==='covers')return '🔁 '+esc(n.po||'')+' closed — this PO delivered';
+  if(n.kind==='covok')return '🔁 keep both — '+esc(n.c||'');return '🧾 '+esc(n.text||'');}
+
 /* ===================== [V1.1.9c R92–R94] CONNECTION FROM ANY SCREEN · ONE SAVE AT A TIME · AUTOMATIC RETRY =====================
    • The live-sheet connection opens in a window over the current screen (header pill, ⚙ Settings, or the "not saved" dialog).
    • Saves go to the sheet one after another (the sheet locks while saving; parallel saves only waited or failed).
@@ -10505,7 +10721,7 @@ function connAfterConnect(){try{connPaint();}catch(e){}
 const VT_OPS_OK='vt_ops_ok';
 const VT_READ_API=new Set(['data','requests','v11data','history','ping','register','suppliers']);
 // functions that change data — locked in View only
-const VT_WRITE_RE=/\b(poAdd|poUpd|poAddQty|poAddFree|poDel|poClear|poCreateRecord|poMsAdd|poMsSetQty|poMsQty|poSwapLane|poSetLane|poSetLaneNew|poBulkUom|poSupPick|poSupAddNew|poReassignSupplier|poClearSupplier|poApprove|poBillGen|podocMarkSent|podocDelete|podocCancel|podocSetReal|podocSetExpected|podocMICheck|poClose|poReopen|poReceiveUnit|poCancelOpen|poEditOpen|poEditSave|poEditDrop|poEditCode|poEditAddRow|poMoveOpen|moveGo|poFixOpen|poFixApply|poSnooze|podNoteToggle|podNoteEdit|podNoteDel|podAddNote|podSetPromised|podSetReal|podLineNote|podLineExp|podBulk|podBulkNote|podBulkExp|podShipSelected|podSetUom|fuLogOpen|fuLogSave|fuSetNext|fuNextIn|fuAddTodo|shfBill|shfLater|askBulkLog|askBulkShip|askBulkNext|askLogAll|stSetEl|stFillBlank|miOpen|miSave|miConfirm|markLotReceived|markLotUploaded|lotDelete|lotAddExtra|lotDropExtra|lotSetExpected|splitOpen|splitSave|splitSaveOnly|splitDeleteLot|recvOpen|recvConfirm|erecvOpen|erecvConfirm|shipOpen|v11ShipNew|v11ShipNewFromPo|v11ShipSave|v11ShipArrive|v11ShipCancel|v11ShipDelete|v11ShipEditForm|v11BillNew|v11BillSave|v11BillEdit|v11BillDelete|v11BillUnassign|v11StageSet|v11MiOpen|reqBulkStatus|reqAdd|reqAddNew|reqBulkAddPO|fundPushSheet|analyticsPushSheet|fundRateEdit|lvUse|lvSetSupLT|apoBulkSent|apoBulkClose|acResetLocal)\s*\(/;
+const VT_WRITE_RE=/\b(poAdd|poUpd|poAddQty|poAddFree|poDel|poClear|poCreateRecord|poMsAdd|poMsSetQty|poMsQty|poSwapLane|poSetLane|poSetLaneNew|poBulkUom|poSupPick|poSupAddNew|poReassignSupplier|poClearSupplier|poApprove|poBillGen|podocMarkSent|podocDelete|podocCancel|podocSetReal|podocSetExpected|podocMICheck|poClose|poReopen|poReceiveUnit|poCancelOpen|poEditOpen|poEditSave|poEditDrop|poEditCode|poEditAddRow|poMoveOpen|moveGo|poFixOpen|poFixApply|poSnooze|podNoteToggle|podNoteEdit|podNoteDel|podAddNote|podSetPromised|podSetReal|podLineNote|podLineExp|podBulk|podBulkNote|podBulkExp|podShipSelected|podSetUom|fuLogOpen|fuLogSave|fuSetNext|fuNextIn|fuAddTodo|shfBill|shfLater|askBulkLog|askBulkShip|askBulkNext|askLogAll|stSetEl|stFillBlank|miOpen|miSave|miConfirm|markLotReceived|markLotUploaded|lotDelete|lotAddExtra|lotDropExtra|lotSetExpected|splitOpen|splitSave|splitSaveOnly|splitDeleteLot|recvOpen|recvConfirm|erecvOpen|erecvConfirm|shipOpen|v11ShipNew|v11ShipNewFromPo|v11ShipSave|v11ShipArrive|v11ShipCancel|v11ShipDelete|v11ShipEditForm|v11BillNew|v11BillSave|v11BillEdit|v11BillDelete|v11BillUnassign|v11StageSet|v11MiOpen|reqBulkStatus|reqAdd|reqAddNew|reqBulkAddPO|fundPushSheet|analyticsPushSheet|fundRateEdit|lvUse|lvSetSupLT|apoBulkSent|apoBulkClose|acResetLocal|closeOpen|closeDo|poCoverKeep)\s*\(/;
 // Operations may enter and record, but never delete
 const VT_OPS_NO_RE=/\b(podocDelete|v11ShipDelete|v11BillDelete|lotDelete|splitDeleteLot)\s*\(/;
 function acOpsRemembered(){try{const h=localStorage.getItem(VT_OPS_OK)||'';return !!h&&h===acSecHash('ops');}catch(e){return false;}}
@@ -10708,7 +10924,8 @@ function apoBulkSent(){const L=apoSelPOs().filter(p=>posStage(p)==='made');if(!L
   if(!confirm('Mark '+L.length+' PO(s) as sent?\n\n'+L.map(fuNo).join(', ')))return;
   L.forEach(p=>{p.sentAt=t8();if(p.status==='made')p.status='sent';if(liveConnected())liveRecordPO(p).catch(()=>{});});
   saveSession();FUND_SEL.clear();posRender();try{navBadgeDirty();}catch(e){}toast(L.length+' PO(s) marked sent.');}
-function apoBulkClose(){const L=apoSelPOs().filter(p=>posStage(p)==='done');const skip=apoSelPOs().length-L.length;
+function apoBulkClose(){const A=apoSelPOs();if(!A.length){toast('Tick the POs to close first.');return;}closeOpen(A.map(p=>p.poId));}   // [V1.1.11 C7]
+function apoBulkClose_v9(){const L=apoSelPOs().filter(p=>posStage(p)==='done');const skip=apoSelPOs().length-L.length;
   if(!L.length){toast('None of the ticked POs is fully received.');return;}
   if(!confirm('Close '+L.length+' fully received PO(s)?'+(skip?'\n('+skip+' ticked PO(s) are not fully received and are skipped.)':'')+'\n\nThey move to PO History. Nothing is deleted.'))return;
   L.forEach(p=>{p.closed=true;p.closedAt=t8();p.closedBy=vtBy();_podPersist(p);try{liveAudit('PO_CLOSE','PO',fuNo(p),'closed','',p.closedAt,'bulk');}catch(e){}});
@@ -10716,7 +10933,7 @@ function apoBulkClose(){const L=apoSelPOs().filter(p=>posStage(p)==='done');cons
 function apoBulkBar(){const L=apoSelPOs();if(!L.length)return '';const m=L.filter(p=>posStage(p)==='made').length,d=L.filter(p=>posStage(p)==='done').length;
   return `<div class="card" style="margin:0 0 10px;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-left:4px solid #0F766E"><b>${L.length} ticked</b>
     <button class="btn sm" ${m?'':'disabled'} onclick="apoBulkSent()">✈ Mark sent (${m})</button>
-    <button class="btn ghost sm" ${d?'':'disabled'} onclick="apoBulkClose()">✓ Close fully received (${d})</button>
+    <button class="btn ghost sm" onclick="apoBulkClose()" title="one window: each PO gets its result, one reason for the ones not completed">✓ Close… (${L.length})</button>
     <span class="small muted">export the ticked ones with ⬇ Preview &amp; download</span><span style="flex:1"></span><button class="btn ghost sm" onclick="fundSelClear()">✕ Clear ticks</button></div>`;}
 
 /* ---------- I10 · expected date from the supplier's real transit days ---------- */
@@ -11110,6 +11327,9 @@ function todaySecs(){
     bsec('mi','🔗','MI done → record the Vasy bill','MI number is in — create the bill in Vasy and record its number');
     bsec('recheck','⚠','Recheck bill qty','a bill carries more than the shipment — check the quantities');}
   // 12 fully received → close
+  if(buyer){try{const H=coverHints();const oNo=h=>fuNo(h.other||{});   // [V1.1.11 C1]
+    sec('covered','🔁','Maybe not needed — came on another PO','the same product arrived on another PO after this one was sent — close this one, or keep both',H.map(h=>row(poLink(h.p),`${sup(h.p)} · ${esc(h.name)} — ${NUM(h.bal)} still to ship · <b class="mono">${esc(oNo(h))}</b> received ${NUM(h.q)} on ${esc(d8show(h.last))}`,
+      `<button class="btn sm" onclick="closeOpen(['${esc(h.p.poId)}'],{reason:'otherpo',link:'${esc(oNo(h))}'})">Close…</button> <button class="btn ghost sm" onclick="poCoverKeep('${esc(h.p.poId)}','${esc(h.c)}')">Keep both</button>`)));}catch(e){console.warn(e);}}
   sec('close','✓','Fully received → close the PO','everything received — close it so it moves to PO History',tops.filter(p=>posStage(p)==='done').map(p=>row(poLink(p),`${sup(p)} · ${poUnitLines(p).length} item(s)`,`<button class="btn sm" onclick="poClose('${esc(p.poId)}')">✓ Close</button>`)),'apo:close','All POs › Fully received');
   return secs;
 }

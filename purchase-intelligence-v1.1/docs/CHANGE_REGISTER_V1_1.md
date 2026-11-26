@@ -447,3 +447,30 @@ No production change is complete until this log is updated.
 **V2 learning** — "closed" must be one rule applied by every screen from one place; product identity needs one code per physical product (aliases resolved on the server), not name matching in the browser.
 
 > Note (27 Nov 2026): this commit was rebuilt from the delivered file `outputs/v11-1-10/VT_Purchase_Intelligence_V1_1.html` after the original local commit (63ed1c5, never pushed) was lost with the working environment. Same file, same test (t44 re-run: all pass).
+
+---
+
+### <<LIVE_DATE_1111>> — V1.1.11 + server 2.9 — R98 (close with a result and a reason) · C1 · C2 · C7
+
+**Requirement** — owner inputs 14 Oct on the plan "Closing POs and PO History": a closed PO is ✅ Completed, ⚠ Closed short (some came) or ✕ Cancelled (nothing shipped); a reason is needed when not completed; the steps not done are kept; closing is blocked while goods are on the way, arrived goods are not on a bill or a bill is not done in Vasy (Management can override with a note); Purchase team and Management close, Management reopens; every short close asks whether the balance goes back to Requests; build all ideas; old closed POs stay "no reason recorded".
+
+**Files changed**
+- `apps-script/LiveApi 7.2.js` (server **2.9**, file name unchanged): route `requestAdd` → `apiRequestAdd_` — new Pending rows in "PO Requests" with a new PR number from the same counter as the request form (Settings A2:B2); request type kept from the original request (No Stock / Customer Order / Stock Planning, otherwise Stock Planning); does not touch drafts or names; Audit Log `REQUEST_ADD`. Additive only.
+- `frontend/VT_Purchase_Intelligence_V1_1.html` (chip "V1.1.11 · Vaigai"): `CLOSE_REASONS` (one list), `poCloseCheck` (per product ordered / received / on the way / never shipped / cancelled; shipments on the way, arrived not on a bill, bills not done in Vasy, old V1 lots; open to-dos; result), new `poClose` (everything done → one OK → Completed; otherwise the Close window), `closeOpen` / `closePaint` / `closeDo` / `closeApply` (snapshot note `{kind:'close'}` in PO Meta notes; never-shipped balance cancelled per line; to-dos ticked; linked PO gets `{kind:'covers'}`; audit PO_CLOSE with result and reason), `closeBackToReq` (route `requestAdd`), new `poReopen` (reason, optional restore of the cancelled balance, `{kind:'reopen'}`), `poCloseInfo` / `poCloseInfoHTML` (PO window Actions tab, PO History rows), C1 `coverArrivals` / `coverHints` / `poCoverKeep` + Today section "Maybe not needed — came on another PO", C7 `apoBulkClose` → one window for the ticked POs. Old `poClose` / `poReopen` / `apoBulkClose` kept as `_v6` / `_v9`. `VT_WRITE_RE` covers the new buttons.
+
+**Data / Sheet / API changes** — new route `requestAdd`; PO Meta notes carry `close`, `reopen`, `covers`, `covok` records (JSON, no new columns); a short close writes `cancelledQty` on the PO lines (PO Tracking, as "cancel balance" always did).
+
+**Backward-compatibility impact** — older dashboards ignore the new note kinds. V1.1.11 on server 2.8: everything works except "back on Requests", which says the Apps Script needs server 2.9 and lists the lines to add by hand. Deploy the server first.
+
+**Deployment** — <<NEW_VERSION_1111>>.
+
+**Tests performed** — `tests/dashboard/t45.js` (results, reason required, balance cancelled, to-dos ticked, steps saved, back on Requests with the original request type and the new PR number, goods on the way block the Purchase team, Management without / with a note, linked PO required and checked, linked PO shows "also covers", bulk close skips the blocked PO, reopen with restore, C1 hint + Keep both, History / PO window / notes show the record); `tests/server/hreq.js` (rows, numbering continues the form counter, request type, audit, refused calls do not use a number, bad token); full `run_all.sh` — self-tests 42 + 54, all dashboard tests, 3,339 buttons pressed, 0 problems. Screenshots of the Close window at desktop and phone width checked.
+- LIVE checks: <<LIVE_CHECKS_1111>>
+
+**Result** — <<RESULT_1111>>
+
+**Known issues** — the reason list wording waits for the owner's changes. Old V1 lots received but never marked "MI uploaded" block closing (Management can override). The C1 hint looks only at arrivals after the PO was sent.
+
+**V2 learning** — a PO's end state (result, reason, what was not done) is a first-class record, not a flag; requests and POs need a shared line identity so a balance can return to its request instead of a new one.
+
+> Note (27 Nov 2026): rebuilt from the delivered files `outputs/v11-1-11/` after the original local commit (2d580ec, never pushed) was lost with the working environment; t45 and hreq re-created and re-run against those files (all pass). t45 now checks "Operations cannot reopen" so it stays valid after the 27 Nov rule change (R98 update in V1.1.12).
