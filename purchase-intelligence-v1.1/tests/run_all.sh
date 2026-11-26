@@ -24,5 +24,5 @@ echo "== Server: lot conversion / correct product / undo";        (cd "$WORK/ser
 echo "== Server: Operations PIN, edit history, what-changed notes (2.8)"; (cd "$WORK/server" && node hhist.js 2>&1 | tail -13)
 echo "== Server: sheet work per save + reply equals a fresh read (2.8)"; (cd "$WORK/server" && node hspeed.js . 2>&1 | grep -E "^edit|^new|reply")
 cd "$WORK/dashboard"; [ -d node_modules/jsdom ] || npm i -s jsdom@24 >/dev/null 2>&1
-for t in t28 t29 t30 t31 t32 t33 t34 t35 t36 t37 t38 t39 t40 t41 t42 t43; do echo "== Dashboard: $t"; timeout 120 node $t.js 2>&1 | tail -4; done
+for t in t28 t29 t30 t31 t32 t33 t34 t35 t36 t37 t38 t39 t40 t41 t42 t43 t44; do echo "== Dashboard: $t"; timeout 120 node $t.js 2>&1 | tail -4; done
 echo "== Dashboard: press every button";                          timeout 900 node audit2.js | grep -E "TOTAL|✗"

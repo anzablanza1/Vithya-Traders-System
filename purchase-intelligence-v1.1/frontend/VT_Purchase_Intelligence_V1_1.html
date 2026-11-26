@@ -689,7 +689,7 @@ html[data-theme="dark"] .live-conn{background:#23201c}
     </span>
 
     <span class="nav-right"><span class="vtq"><input id="vt-q" placeholder="🔍 PO · SH · BL · LR · product  ( / )" autocomplete="off" oninput="vtQRun(this.value)" onfocus="vtQRun(this.value)" onkeydown="vtQKey(event)" onblur="setTimeout(()=>{const b=document.getElementById('vt-qr');if(b)b.style.display='none';},200)"><div id="vt-qr" class="vtq-r" style="display:none"></div></span><span id="mode-chip" class="mode-chip ops" title="Your current access level">Operations</span>
-    <span class="nav-ver" title="Purchase Intelligence V1.1 — transitional upgrade (multi-PO shipments + bills)">V1.1.9c · Vaigai</span></span>
+    <span class="nav-ver" title="Purchase Intelligence V1.1 — transitional upgrade (multi-PO shipments + bills)">V1.1.10 · Vaigai</span></span>
   </nav>
   <nav id="subnav" style="display:none"></nav>
 </header>
@@ -945,8 +945,8 @@ html[data-theme="dark"] .live-conn{background:#23201c}
   <div class="card" style="margin-bottom:14px">
     <h2 class="sect" style="margin-top:0">PO Tracking <span class="sub">created POs — split into GST + Non-GST, send to supplier, record the software number</span></h2>
     <div class="filters" style="margin-bottom:0;align-items:flex-end">
-      <div class="f pos-filterset"><label>Scope</label><span class="lane-toggle" id="pos-scope">
-        <button data-s="open" class="active" onclick="posSetScope('open')">Open only</button><button data-s="all" onclick="posSetScope('all')">All</button></span></div>
+      <div class="f pos-filterset"><label title="Closed POs are never shown here — they are in Analyse › PO History">Show</label><span class="lane-toggle" id="pos-scope">
+        <button data-s="open" class="active" title="POs with goods still to come" onclick="posSetScope('open')">⏳ Pending</button><button data-s="all" title="pending POs plus POs fully received but not closed yet" onclick="posSetScope('all')">Pending + received</button></span></div>
       <div class="f pos-filterset" style="flex:1 1 100%;min-width:0"><label>Status <span class="small muted" style="font-weight:400">(pick any — combine)</span></label><span class="lane-toggle wrap" id="pos-filter">
         <button data-f="made" onclick="posToggleFilter('made')">Created</button><button data-f="sent" onclick="posToggleFilter('sent')">Sent</button><button data-f="shipped" onclick="posToggleFilter('shipped')">Shipped</button><button data-f="partshipped" onclick="posToggleFilter('partshipped')">Part shipped</button><button data-f="partial" onclick="posToggleFilter('partial')">Part received</button><button data-f="received" onclick="posToggleFilter('received')">Received</button><button data-f="billed" onclick="posToggleFilter('billed')">🧾 Billed</button><button data-f="split" onclick="posToggleFilter('split')">Split</button><button data-f="excess" onclick="posToggleFilter('excess')">⚠ Excess</button><button data-f="cancelled" onclick="posToggleFilter('cancelled')">✕ Cancelled</button><button class="clr" onclick="posClearStatus()">clear</button></span></div>
       <div class="f"><label>View</label><span class="lane-toggle" id="pos-view"><button data-v="dash" class="active" onclick="posSetView('dash')">▤ Overview</button><button data-v="brief" onclick="posSetView('brief')">☀ Daily brief</button><button data-v="goods" onclick="posSetView('goods')">🔎 Goods check</button><button data-v="history" onclick="posSetView('history')">🗄 PO History<span id="pos-hist-nag"></span></button><button data-v="analytics" onclick="posSetView('analytics')">📊 Analytics</button><button data-v="fund" onclick="posSetView('fund')">💰 Fund planning</button><button data-v="kanban" onclick="posSetView('kanban')">▦ Board</button><button data-v="timeline" onclick="posSetView('timeline')">📋 Follow-up<span id="pos-fu-nag"></span></button><button data-v="po" onclick="posSetView('po')">By PO</button><button data-v="product" onclick="posSetView('product')">By product</button><button data-v="bill" onclick="posSetView('bill')">🧾 By bill<span id="pos-bill-nag"></span></button></span></div>
@@ -964,8 +964,8 @@ html[data-theme="dark"] .live-conn{background:#23201c}
     <div class="filters" style="margin-bottom:0;align-items:flex-end">
       <div class="f"><label>View</label><span class="lane-toggle" id="ships-view">
         <button data-v="ships" class="active" onclick="v11ShipsView('ships')">🚚 Shipments</button><button data-v="bills" onclick="v11ShipsView('bills')">🧾 Bills</button></span></div>
-      <div class="f"><label>Scope</label><span class="lane-toggle" id="ships-scope">
-        <button data-s="open" class="active" onclick="v11ShipsScope('open')">Open</button><button data-s="all" onclick="v11ShipsScope('all')">All</button></span></div>
+      <div class="f"><label>Show</label><span class="lane-toggle" id="ships-scope">
+        <button data-s="open" class="active" title="still to arrive or still to be billed" onclick="v11ShipsScope('open')">⏳ In progress</button><button data-s="all" title="everything, including done, cancelled and those of closed POs" onclick="v11ShipsScope('all')">All incl. done</button></span></div>
       <div class="f" style="min-width:220px"><label>Search</label><input class="po-in" placeholder="shipment, bill, PO, product, LR…" oninput="S11_Q=this.value;v11ShipsRefresh()" style="width:100%"></div>
       <div class="f"><label>&nbsp;</label><button class="btn" onclick="v11ShipNew()">＋ New shipment</button></div>
       <div class="f" id="ships-newbill"><label>&nbsp;</label><button class="btn ghost" onclick="v11BillNew()">＋ New bill</button></div>
@@ -4777,6 +4777,7 @@ const QV11_OPT={ships:[['','Open (default)'],['toarrive','🚚 To arrive'],['ove
   bills:[['','Open (default)'],['draft','Draft'],['readywait','⬇ Ready — goods not arrived'],['readymi','⬇ Ready → upload MI'],['mi','MI done → record Vasy bill'],['billed','✅ Billed'],['recheck','⚠ Recheck qty'],['all','All']]};
 function qv11Bill(b){const sids=[...new Set(v11BillLinesOf(b.billId).map(l=>l.shipmentId))];return {sids,arrived:sids.length>0&&sids.every(id=>{const x=v11ShipById(id);return x&&x.arrivedAt;})};}
 function qv11Ok(v,x,k){const today=f11Ymd(new Date());
+  if(k!=='all'&&!(v==='ships'?v11Track(x):v11BillTrack(x)))return false;   // [V1.1.10 R95]
   if(v==='ships'){const st=v11ShipState(x),bs=v11BillState(x.shipmentId);
     if(k==='toarrive')return st==='transit';
     if(k==='overdue')return st==='transit'&&x.expected&&dOnly(x.expected)<today;
@@ -4904,7 +4905,7 @@ function v11ShipsRender(){
   let list=(V11.shipments||[]).slice();
   const _all11=list.filter(s=>s.status!=='Cancelled');
   if(QV11.ships&&QV11.ships!=='all')list=_all11.filter(s=>qv11Ok('ships',s,QV11.ships));
-  else if(!QV11.ships&&S11_SCOPE==='open')list=list.filter(s=>s.status!=='Cancelled'&&(!s.arrivedAt||v11ShipBillChip(s.shipmentId)[0]!=='✅ billed'));
+  else if(!QV11.ships&&S11_SCOPE==='open')list=list.filter(s=>v11Track(s)&&(!s.arrivedAt||v11ShipBillChip(s.shipmentId)[0]!=='✅ billed'));
   if(q)list=list.filter(s=>{const al=v11ShipAllocs(s.shipmentId);
     return [s.shipmentNo,v11IsOps()?'':s.supplier,s.lr,s.transport,s.note].concat(v11ShipPos(s.shipmentId).map(v11PoLabel),al.map(a=>a.canon+' '+(a.name||''))).join(' ').toLowerCase().indexOf(q)>=0;});
   list=f11Apply('ships',list);   // [V1.1.5 R48] filters + sort
@@ -4917,7 +4918,7 @@ function v11ShipsRender(){
       const off=al.filter(a=>a.type==='OFFPO').reduce((a,x)=>a+(+x.qty||0),0);
       const pos=v11ShipPos(s.shipmentId);const nP=new Set(al.map(a=>a.canon)).size;
       const sid=esc(s.shipmentId);
-      return `<tr><td><a class="linky mono" style="font-weight:700" onclick="v11ShipEdit('${sid}')">${esc(s.shipmentNo)}</a></td>
+      return `<tr><td><a class="linky mono" style="font-weight:700" onclick="v11ShipEdit('${sid}')">${esc(s.shipmentNo)}</a>${v11ShipClosedOnly(s)?'<div>'+VT_CLOSED_CHIP+'</div>':''}</td>
         <td class="mono small">${esc(dOnly(s.shipDate)||'')}${s.expected&&!s.arrivedAt?`<div class="small muted">due ${esc(dOnly(s.expected))}</div>`:''}</td>
         <td class="small">${esc(v11SupLabel(s.supplier,pos))}</td>
         <td class="small mono">${pos.map(v11PoLink).join('<br>')||'—'}</td>
@@ -5255,7 +5256,7 @@ function v11BillsRender(){
   let list=(V11.bills||[]).slice();
   const _allb=list.slice();
   if(QV11.bills&&QV11.bills!=='all')list=list.filter(b=>qv11Ok('bills',b,QV11.bills));
-  else if(!QV11.bills&&S11_SCOPE==='open')list=list.filter(b=>v11BillStage(b).key!=='billed');
+  else if(!QV11.bills&&S11_SCOPE==='open')list=list.filter(b=>v11BillStage(b).key!=='billed'&&v11BillTrack(b));
   if(q)list=list.filter(b=>[b.billNo,b.supplier,b.supBillG,b.supBillN,b.miG,b.miN,b.vasyG,b.vasyN].concat(v11BillLinesOf(b.billId).map(l=>(v11ShipById(l.shipmentId)||{}).shipmentNo+' '+l.canon)).join(' ').toLowerCase().indexOf(q)>=0);
   list=f11Apply('bills',list);   // [V1.1.5 R48] filters + sort
   const cnt=document.getElementById('ships-count');if(cnt)cnt.textContent=list.length+' bill(s)';
@@ -5265,7 +5266,7 @@ function v11BillsRender(){
     list.map(b=>{let t={};try{t=JSON.parse(b.totalsJson||'{}')||{};}catch(e){}
       const sh=[...new Set(v11BillLinesOf(b.billId).map(l=>l.shipmentId))];
       const g=v11BillStage(b),c=[g.label,g.col];
-      return `<tr><td><a class="linky mono" style="font-weight:700" onclick="v11BillOpen('${esc(b.billId)}')">${esc(b.billNo)}</a>${b.locked?' 🔒':''}</td>
+      return `<tr><td><a class="linky mono" style="font-weight:700" onclick="v11BillOpen('${esc(b.billId)}')">${esc(b.billNo)}</a>${b.locked?' 🔒':''}${v11BillClosedOnly(b)?'<div>'+VT_CLOSED_CHIP+'</div>':''}</td>
         <td class="mono small">${esc(dOnly(b.billDate)||'')}</td><td class="small">${esc(b.supplier)}</td>
         <td class="small mono">${[b.supBillG&&('w '+b.supBillG),b.supBillN&&('wo '+b.supBillN)].filter(Boolean).map(esc).join('<br>')||'—'}</td>
         <td class="small mono">${sh.map(v11ShipLink).join('<br>')||'<span class="muted">none — empty</span>'}</td>
@@ -5283,19 +5284,20 @@ function v11UomFor(sid,canon){const a=v11ShipAllocs(sid).find(x=>x.canon===canon
 function v11DefMS(sid,canon,lane){const l=v11PoLineFor(sid,canon,lane)||{code:canon,name:'',mrp:null,sp:null,upName:false};
   try{const m=miMkRow(null,Object.assign({},l,{code:canon}),-1,lane,1,'d',0);let mrp=+m.mrp||0;
     // if neither the register nor the master has an MRP, prefer the PO line's MRP over the selling-price fallback
-    const it=(typeof ITEMS!=='undefined')&&ITEMS.get(canon);const itM=it&&((lane==='n'?it.n:it.g)||{}).lastMRP;
-    const ms=(typeof PRODUCTS!=='undefined')&&PRODUCTS.get(canon);const msM=ms&&miMasterMrp(ms,lane,0);
+    const pc=prodPriceCode(canon,l.name);   // [V1.1.10 R97]
+    const it=(typeof ITEMS!=='undefined')&&ITEMS.get(pc);const itM=it&&((lane==='n'?it.n:it.g)||{}).lastMRP;
+    const ms=(typeof PRODUCTS!=='undefined')&&PRODUCTS.get(pc);const msM=ms&&miMasterMrp(ms,lane,0);
     if(!(+itM)&&!(+msM)&&(+l.mrp>0))mrp=+l.mrp;
     let sp=+m.sp||0;
     // [V1.1.6] still nothing → the MRP / selling typed for this product on an earlier bill (newest first)
     if(!(mrp>0)||!(sp>0)){const M=lane==='n'?'mrpN':'mrpG',S=lane==='n'?'spN':'spG';
-      const prev=(V11.billLines||[]).filter(x=>x.canon===canon&&(+x[M]>0||+x[S]>0)).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0];
+      const prev=(V11.billLines||[]).filter(x=>(x.canon===canon||x.canon===pc)&&(+x[M]>0||+x[S]>0)).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0];
       if(prev){if(!(mrp>0)&&+prev[M]>0)mrp=+prev[M];if(!(sp>0)&&+prev[S]>0)sp=+prev[S];}
       if(!(sp>0)&&mrp>0)sp=mrp;}
     return {mrp:r3(mrp),sp:r3(sp)};}catch(e){return {mrp:0,sp:0};}}
 function v11FillMS(l){['g','n'].forEach(ln=>{const q=ln==='g'?l.qtyG:l.qtyN;const M='mrp'+ln.toUpperCase(),S='sp'+ln.toUpperCase();
-  if(+q>0&&(l[M]===''||l[M]==null||l[S]===''||l[S]==null)){const d=v11DefMS(l.shipmentId,l.canon,ln);
-    if(l[M]===''||l[M]==null)l[M]=d.mrp||'';if(l[S]===''||l[S]==null)l[S]=d.sp||'';}});return l;}
+  if(+q>0&&(!(+l[M]>0)||!(+l[S]>0))){const d=v11DefMS(l.shipmentId,l.canon,ln);   // [V1.1.10 R97] a saved 0 is blank too
+    if(!(+l[M]>0))l[M]=d.mrp||'';if(!(+l[S]>0))l[S]=d.sp||'';}});return l;}
 function v11LineFromShip(sid,canon,qty,exceptBill){
   const al=v11ShipAllocs(sid).filter(a=>a.canon===canon);const a0=al[0]||{};
   // lane from the POs it was shipped against (w = GST PO, wo = Non-GST PO); excess / off-PO default w
@@ -5377,9 +5379,10 @@ function v11BillModal(){
     const mine=B.lines.filter(x=>x.shipmentId===l.shipmentId&&x.canon===l.canon).reduce((a,x)=>a+(+x.qtyG||0)+(+x.qtyN||0),0);
     const flag=Math.abs(billedOther+mine-shipQ)>0.0005?`<span class="chip" style="font-size:.52rem;background:var(--non);color:#fff;border-color:transparent" title="all bills: ${NUM(billedOther+mine)} · shipment: ${NUM(shipQ)}">recheck</span>`:'';
     const shSel=view?`<span class="small mono">${esc(v11ShipLabel(l.shipmentId))}</span>`:`<select class="po-in" style="max-width:230px;font-size:.7rem"${dis} onchange="v11BillLineShip('${k}',this.value)">${v11ShipsCarrying(l.canon).map(s=>`<option value="${esc(s.shipmentId)}"${s.shipmentId===l.shipmentId?' selected':''}>${esc(v11ShipLabel(s.shipmentId))}</option>`).join('')}</select>`;
-    const inp=(f,w,step)=>view?`<span class="num${/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)?' b11-need-t':''}">${l[f]===''||l[f]==null?'·':esc(String(l[f]))}</span>`:`<input class="po-in${/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)?' b11-need':''}" id="b11-${f}-${k}" type="number" min="0" step="${step||'any'}" style="width:${w}px" value="${l[f]===''||l[f]==null?'':l[f]}"${dis} oninput="v11BillSet('${k}','${f}',this.value)"${(f==='qtyG'||f==='qtyN')?` onchange="v11BillQtyDone('${k}')"`:''}>`;
+    const _d={};const dv=f=>{const ln=f.slice(-1)==='N'?'n':'g';if(!_d[ln])_d[ln]=v11DefMS(l.shipmentId,l.canon,ln);return +(/^mrp/.test(f)?_d[ln].mrp:_d[ln].sp)||0;};
+    const inp=(f,w,step)=>view?(/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)&&dv(f)>0?`<span class="num muted" title="not saved on the bill — this is the Vasy / last-purchase value; the upload file uses it. ✎ Edit bill → Save stores it.">≈ ${esc(String(dv(f)))}</span>`:`<span class="num${/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)?' b11-need-t':''}">${l[f]===''||l[f]==null?'·':esc(String(l[f]))}</span>`):`<input class="po-in${/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)?' b11-need':''}" id="b11-${f}-${k}" type="number" min="0" step="${step||'any'}" style="width:${w}px" value="${l[f]===''||l[f]==null?'':l[f]}"${dis} oninput="v11BillSet('${k}','${f}',this.value)"${(f==='qtyG'||f==='qtyN')?` onchange="v11BillQtyDone('${k}')"`:''}>`;
     return `<tr data-t="${esc((prodName(l.code,l.name)+' '+l.canon).toLowerCase())}"><td class="r small muted">${ix+1}</td>
-      <td class="small" style="min-width:150px">${esc(prodName(l.code,l.name))}<div class="mono small muted">${esc(l.canon)} ${flag}</div></td>
+      <td class="small" style="min-width:150px">${esc(prodName(l.code,l.name))}<div class="mono small muted">${esc(l.canon)} ${flag}</div>${prodTwinNote(l.canon,l.name)}</td>
       <td>${shSel}<div class="small muted">shipped ${NUM(shipQ)}${billedOther>0?' · on other bills '+NUM(billedOther):''}</div></td>
       <td class="sp-w">${inp('qtyG',62)}</td><td class="sp-w">${inp('rateG',72,'0.001')}</td>
       <td class="sp-n">${inp('qtyN',62)}</td><td class="sp-n">${inp('rateN',72,'0.001')}</td>
@@ -5410,8 +5413,9 @@ function v11BillModal(){
       <div class="f"><label class="small muted">…or add one product (then pick its shipment on the line)</label><input class="po-in" list="b11-pl" id="b11-addprod" placeholder="type name or code…" style="min-width:260px">
         <datalist id="b11-pl">${[...prodMap.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(o=>`<option value="${esc(o.c)} — ${esc(o.name)} · unbilled ${NUM(o.u)} · ${esc([...o.sh].join(', '))}"></option>`).join('')}</datalist></div>
       <div class="f"><label>&nbsp;</label><button class="btn ghost sm" onclick="v11BillAddProdUI()">＋ add</button></div></div>`}
-    ${(()=>{const n=B.lines.filter(l=>(+l.qtyG>0&&(!(+l.mrpG>0)||!(+l.spG>0)))||(+l.qtyN>0&&(!(+l.mrpN>0)||!(+l.spN>0)))).length;
-      return n?`<div class="small" style="color:var(--danger,#D93025);margin:4px 0">⚠ ${n} line(s) have no MRP / selling price (red boxes). Vasy has none for these products yet — type it here, and set it in Vasy too.</div>`:'';})()}
+    ${(()=>{let fill=0,none=0;B.lines.forEach(l=>{const g=v11LineMsGap(l);if(g.none)none++;else if(g.fill)fill++;});   // [V1.1.10 R97]
+      return (fill&&view?`<div class="small" style="color:#9A6212;margin:4px 0">≈ ${fill} line(s) have no MRP / selling saved on this bill, but Vasy has them (shown as ≈ — the upload file uses them). ${B.locked?'':'<a class="linky" onclick="v11BillEdit()">✎ Edit bill</a> → Save to store them.'}</div>`:'')+
+        (none?`<div class="small" style="color:var(--danger,#D93025);margin:4px 0">⚠ ${none} line(s) have no MRP / selling price (red boxes) and Vasy has none for these products yet — type it here, and set it in Vasy too.</div>`:'');})()}
     ${B.lines.length?`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><input class="po-in" style="width:260px" placeholder="🔍 find a product on this bill…" value="${esc(B._find||'')}" oninput="v11BillFind(this.value)"><span class="small muted" id="b11-find-n"></span><span style="flex:1"></span><span class="small"><b>${B.lines.length}</b> line(s)</span></div>`:''}
     <div style="overflow:auto;max-height:52vh"><table class="sp-tbl"><thead><tr><th>#</th><th>Product</th><th>Shipment (POs)</th>
       <th class="sp-w" style="background:var(--gst);color:#fff">w qty</th><th class="sp-w" style="background:var(--gst);color:#fff">w rate ₹ ${GT(0)}</th>
@@ -5511,10 +5515,10 @@ function v11VasyRows(billId){
   lines.forEach(l=>{[['g',l.qtyG,l.rateG],['n',l.qtyN,l.rateN]].forEach(([lane,q,rate])=>{if(!(+q>0))return;
     const pl=v11PoLineFor(l.shipmentId,l.canon,lane)||{code:l.canon,name:l.name,mrp:null,sp:null};
     const base=miMkRow(null,Object.assign({},pl,{code:l.canon,name:l.name||pl.name,upName:false}),-1,lane,+q,lane+l.lineId,rate);
-    const upCode=(lane==='g'&&l.upName)?laneCodeStr(l.canon,'n'):laneCodeStr(l.canon,lane);
+    const upCode=(lane==='g'&&l.upName)?prodUpCode(l.canon,l.name,'n'):prodUpCode(l.canon,l.name,lane);   // [V1.1.10 R97] Vasy code
     const tax=upCode.endsWith('/')?0:(l.tax==null?18:+l.tax);
     const ovM=lane==='g'?l.mrpG:l.mrpN, ovS=lane==='g'?l.spG:l.spN;
-    const mrp=(ovM!=null&&ovM!=='')?+ovM:(+base.mrp||0), sp=(ovS!=null&&ovS!=='')?+ovS:(+base.sp||0);
+    const mrp=(+ovM>0)?+ovM:(+base.mrp||0), sp=(+ovS>0)?+ovS:(+base.sp||0);
     const pp=uploadRate(+rate||0,upCode,tax,MI_GROSS), spOut=spUploadRate(sp,upCode,tax);   // [R34] selling is incl GST
     const row=[upCode,v11UomFor(l.shipmentId,l.canon)||base.uom||unitOf(l.canon),+q,pp,r3(mrp),r3(spOut),'','','','','','','amount',0,'percentage',0,'',''];
     const nm=prodName(l.canon,l.name);
@@ -6356,7 +6360,8 @@ function miDefaultName(){
 }
 function miSupNameToggle(on){MI_SUPNAME=!!on;const f=document.getElementById('mi-fname');if(f)f.value=miDefaultName();if(MI_CTX)MI_CTX.fname=null;}
 function miMkRow(p,l,i,lane,qty,key,price){
-  const canon=String(l.code).replace(/\/+$/,'');
+  const canon0=String(l.code).replace(/\/+$/,'');
+  const _tw=prodTwin(canon0,l.name);const canon=_tw?_tw.code:canon0;   // [V1.1.10 R97] old code → prices of the Vasy code with the same name
   const master=PRODUCTS.get(canon);
   const it=(typeof ITEMS!=='undefined')&&ITEMS.get(canon);
   // [v6.4] selling price & MRP: the register's last actuals first (that's the real number),
@@ -6371,7 +6376,7 @@ function miMkRow(p,l,i,lane,qty,key,price){
   if(!sp)sp=miMasterSp(master,lane,(l.sp||l.mrp||0));
   if(!mrp)mrp=master?miMasterMrp(master,lane,sp):(l.mrp||sp);
   if(!sp)sp=mrp;
-  return {key,i,lane,code:l.code,name:laneNameStr(l.name||l.code,lane),qty,cost:+price||l.price,mrp,sp,upName:!!l.upName,tax:prodTaxPct(l.code),uom:unitOf(l)};
+  return {key,i,lane,code:l.code,name:laneNameStr(l.name||l.code,lane),qty,cost:+price||l.price,mrp,sp,upName:!!l.upName,tax:prodTaxPct(l.code),uom:unitOf(l),vasyCode:_tw?_tw.code:''};
 }
 function miRowUpCode(r){
   if(r&&r.codeOverride!=null&&String(r.codeOverride).trim())return String(r.codeOverride).trim();
@@ -6599,7 +6604,7 @@ async function liveReceive(p,recId){
 function podocSetNote(id,v){const p=podocFind(id);if(!p)return;p.note=String(v||'').trim();saveSession();}
 /* [v6.3] Close a PO — it leaves live tracking but ALL data is preserved and editable in PO History.
    Different from Cancel (records a reason, keeps it live) and Delete (removes everything). */
-function poClose(id){
+function poClose(id){try{vtClosedReset();}catch(e){}
   const p=podocFind(id);if(!p)return;
   const bal=poPendingToShip(p);
   const warn=bal>0?('\n\n⚠ '+NUM(bal)+' nos are still to ship — closing now leaves them unfulfilled. Cancel the balance first if that is not intended.'):'';
@@ -7277,7 +7282,7 @@ function briefBuild(){
   let poOpen=0,lotsTransit=0,valOpen=0,valTransit=0,recdNotUp=0;
 
   (PODOCS||[]).forEach(p=>{
-    if(!p||p.parentPoId)return;lotMigrate(p);
+    if(!p||p.parentPoId||p.closed)return;lotMigrate(p);   // [V1.1.10 R95] closed POs are history
     const sup=p.supplier||'—';
     const S=A.sup.get(sup)||{name:sup,made:0,sent:0,transit:0,recd:0,bal:0,val:0,late:0,noPromise:0,noBill:0,lots:[],pos:[]};
     const bal=poPendingToShip(p), stage=posStage(p);
@@ -9786,7 +9791,7 @@ function podNoteEdit(poId,idx,field,val){const p=podocFind(poId);if(!p||!p.notes
 function podNoteDel(poId,idx){const p=podocFind(poId);if(!p||!p.notes||!p.notes[idx])return;
   if(!confirm('Delete this note?'))return;p.notes.splice(idx,1);saveSession();liveMetaPush(p);poDetailRefresh&&poDetailRefresh();posRender();toast('Note deleted.');}
 function podNoteToggle(poId,idx){const p=podocFind(poId);if(!p||!p.notes||!p.notes[idx])return;p.notes[idx].done=!p.notes[idx].done;saveSession();liveMetaPush(p);poDetailRefresh();posRender();}
-function posReminders(){const out=[];PODOCS.filter(p=>!p.parentPoId).forEach(p=>(p.notes||[]).forEach((n,idx)=>{if(n.due&&!n.done)out.push({p,n,idx});}));
+function posReminders(){const out=[];PODOCS.filter(p=>!p.parentPoId&&!p.closed).forEach(p=>(p.notes||[]).forEach((n,idx)=>{if(n.due&&!n.done)out.push({p,n,idx});}));
   return out.sort((a,b)=>String(a.n.due).localeCompare(String(b.n.due)));}
 function poSnooze(poId,days){const p=podocFind(poId);if(!p)return;
   if(days===''||days==null){p.snoozeUntil='';}else{const d=new Date();d.setDate(d.getDate()+(+days));p.snoozeUntil=d.toISOString().slice(0,10);}
@@ -9858,7 +9863,7 @@ function posRender(){
   const _moreBtn=_more>0?`<div style="text-align:center;padding:12px"><button class="btn ghost sm" onclick="posMoreRecv()">▼ Show ${Math.min(50,_more)} more · ${_more} hidden</button></div>`:'';
   document.getElementById('pos-count').textContent=tops.length?(list.length+' shown · '+tops.length+' POs'):'';
   if(!PODOCS.length){el.innerHTML='<div class="card"><div class="empty">No POs yet. Build a cart in <b>PO Builder</b>, then “✓ Create PO” on a supplier group.</div></div>';return;}
-  if(!list.length){el.innerHTML=`<div class="card"><div class="empty">${tops.length} PO(s) exist, but none match the <b>${POS_FILTER}</b> filter. Click <b>All</b> to see them.</div></div>`;return;}
+  if(!list.length){el.innerHTML=`<div class="card"><div class="empty">${tops.length} PO(s) exist, but none match this filter. Click <b>Pending + received</b> to include fully received POs.</div></div>`;return;}
   const safe=(p,fn)=>{try{return fn(p);}catch(e){return `<div class="card po-doc" style="border-color:var(--non)"><b class="mono">${esc(p.realNo||p.poId||'PO')}</b> <span class="chip warn">couldn't render this PO</span> <button class="btn ghost sm" onclick="podocDelete('${esc(p.poId)}')">remove</button><div class="small muted">${esc(e.message||'error')}</div></div>`;}};
   if(POS_VIEW==='product'){
     const rows=posProductRows(list);
@@ -10372,6 +10377,56 @@ function acOpenSettings(){mOpen('settings-modal');try{regStatusPaint();}catch(e)
 function acCloseSettings(){mClose('settings-modal');}
 function acGoUpload(){if(VT_MODE!=='mgmt'){alert('Management mode required.');return;}acCloseSettings();switchScreen('upload');}
 
+/* ===================== [V1.1.10 R95–R97] CLOSED POs OUT OF TRACKING · CLEARER SCOPE NAMES · MRP / SELLING FROM VASY =====================
+   R95 • A closed PO (closed with or without finishing every step) shows nothing in any tracking screen: Today, Ask by supplier,
+         follow-up calendar, Daily brief, Board, By product, Goods check, Fix list, overviews, menu badges.
+         A shipment counts as "closed" when every PO it carries is closed; a bill when every shipment on it is.
+         They stay in the Shipments / Bills lists under "All" (marked "PO closed") and in Analyse › PO History.
+   R97 • The same product sometimes exists twice in the product list: an old code that Vasy no longer has (no price) and the
+         current Vasy code with the same name (e.g. 20*27*22 MM CNC SLEEVE SS AH: old SLV2ASN2722, Vasy SLV202722SNA).
+         When the PO uses the old code, MRP / selling now come from the Vasy code with the same name, and the Vasy upload
+         file uses the Vasy code. A saved bill line left blank shows the Vasy value (≈) and the upload uses it. */
+const VT_CLOSEDMEMO={at:0,s:new Map(),b:new Map()};
+function vtClosedMemo(){if(Date.now()-VT_CLOSEDMEMO.at>300){VT_CLOSEDMEMO.at=Date.now();VT_CLOSEDMEMO.s=new Map();VT_CLOSEDMEMO.b=new Map();}return VT_CLOSEDMEMO;}
+function vtClosedReset(){VT_CLOSEDMEMO.at=0;}
+function poIsClosedDoc(p){if(!p)return false;if(p.closed)return true;const t=p.parentPoId?podocFind(p.parentPoId):null;return !!(t&&t.closed);}
+function v11ShipClosedOnly(s){if(!s)return false;const M=vtClosedMemo();if(M.s.has(s.shipmentId))return M.s.get(s.shipmentId);
+  const pos=v11ShipPos(s.shipmentId);const r=pos.length>0&&pos.every(no=>{const p=podocFind(no);return !!p&&poIsClosedDoc(p);});
+  M.s.set(s.shipmentId,r);return r;}
+function v11Track(s){return !!s&&s.status!=='Cancelled'&&!v11ShipClosedOnly(s);}
+function v11BillClosedOnly(b){if(!b)return false;const M=vtClosedMemo();if(M.b.has(b.billId))return M.b.get(b.billId);
+  const sids=[...new Set(v11BillLinesOf(b.billId).map(l=>l.shipmentId).filter(Boolean))];
+  const r=sids.length>0&&sids.every(id=>{const s=v11ShipById(id);return !!s&&v11ShipClosedOnly(s);});
+  M.b.set(b.billId,r);return r;}
+function v11BillTrack(b){return !!b&&!v11BillClosedOnly(b);}
+const VT_CLOSED_CHIP='<span class="chip lite" style="font-size:.56rem" title="every PO on it is closed — it no longer shows in Today, Track or the overviews">PO closed</span>';
+
+/* ---------- R97 · same product under an old code ---------- */
+function prodNormName(n){return String(n||'').toUpperCase().replace(/\s*\/+\s*$/,'').replace(/\s+/g,' ').trim();}
+function prodHasVasy(m){return !!(m&&(+m.gstSp>0||+m.nonSp>0));}
+let PTWIN={src:null,map:null};
+function prodTwin(code,name){if(typeof PRODUCTS==='undefined'||!PRODUCTS||!PRODUCTS.size)return null;
+  const c=String(code||'').replace(/\/+\s*$/,'').trim();const m=c?PRODUCTS.get(c):null;
+  if(prodHasVasy(m))return null;                                   // this code has its own Vasy price
+  if(PTWIN.src!==PRODUCTS){const map=new Map();
+    PRODUCTS.forEach((p,k)=>{if(!prodHasVasy(p))return;const nk=prodNormName(p.name);if(!nk)return;const o=map.get(nk);
+      if(!o)map.set(nk,{code:k,p,n:1});else{o.n++;if(+p.gstSp>0&&+p.nonSp>0&&!(+o.p.gstSp>0&&+o.p.nonSp>0)){o.code=k;o.p=p;}}});
+    PTWIN={src:PRODUCTS,map};}
+  const nk=prodNormName((m&&m.name)||name||'');if(!nk)return null;
+  const t=PTWIN.map.get(nk);return (t&&t.code!==c&&t.n===1)?{code:t.code,p:t.p}:null;}   // only when exactly one Vasy product has that name
+function prodPriceCode(code,name){const t=prodTwin(code,name);return t?t.code:String(code||'').replace(/\/+\s*$/,'').trim();}
+// the code written to the Vasy upload: the Vasy code with the same name when the old code has no Vasy entry for that lane
+function prodUpCode(code,name,lane){const t=prodTwin(code,name);
+  if(t){const has=lane==='n'?(+t.p.nonSp>0||!!t.p.nonCode):(+t.p.gstSp>0||!!t.p.gstCode);if(has)return laneCodeStr(t.code,lane);}
+  return laneCodeStr(code,lane);}
+function prodTwinNote(code,name){const t=prodTwin(code,name);if(!t)return '';
+  return `<div class="small" style="color:#9A6212" title="Vasy has no product under ${esc(String(code||''))}. A product with the same name exists in Vasy as ${esc(t.code)} — its MRP / selling price are used, and the upload file uses ${esc(t.code)}.">⚠ old code · Vasy code <b class="mono">${esc(t.code)}</b></div>`;}
+// bill line: what is missing after the Vasy / last-purchase fill
+function v11LineMsGap(l){const out={blank:0,fill:0,none:0};
+  [['g','qtyG','mrpG','spG'],['n','qtyN','mrpN','spN']].forEach(([ln,Q,M,S])=>{if(!(+l[Q]>0))return;
+    if(+l[M]>0&&+l[S]>0)return;out.blank++;const d=v11DefMS(l.shipmentId,l.canon,ln);
+    if((+l[M]>0||+d.mrp>0)&&(+l[S]>0||+d.sp>0))out.fill++;else out.none++;});return out;}
+
 /* ===================== [V1.1.9c R92–R94] CONNECTION FROM ANY SCREEN · ONE SAVE AT A TIME · AUTOMATIC RETRY =====================
    • The live-sheet connection opens in a window over the current screen (header pill, ⚙ Settings, or the "not saved" dialog).
    • Saves go to the sheet one after another (the sheet locks while saving; parallel saves only waited or failed).
@@ -10626,7 +10681,7 @@ function onOrderIdx(){if(ONORD.m&&Date.now()-ONORD.at<4000)return ONORD.m;const 
   (PODOCS||[]).forEach(p=>{if(!p||p.closed||poIsSplit(p))return;const top=fuTop(p);if(top&&top.closed)return;
     (p.lines||[]).forEach((l,i)=>{const eff=Math.max(0,(+l.qty||0)-(+l.cancelledQty||0));const pend=Math.max(0,eff-shipForLine(p,i));
       if(pend>0)get(v11Canon(l.code)).pos.push({p:top||p,pend,sup:p.supplier||''});});});
-  (V11.shipments||[]).forEach(s=>{if(s.status==='Cancelled'||s.arrivedAt)return;
+  (V11.shipments||[]).forEach(s=>{if(!v11Track(s)||s.arrivedAt)return;
     v11ShipAllocs(s.shipmentId).forEach(a=>{const o=get(a.canon);const x=o.ships.find(y=>y.s===s);if(x)x.q+=(+a.qty||0);else o.ships.push({s,q:+a.qty||0});});});
   ONORD={at:Date.now(),m};return m;}
 function onOrderHTML(canon,short){const o=onOrderIdx().get(v11Canon(canon));if(!o||(!o.pos.length&&!o.ships.length))return '';
@@ -10672,9 +10727,9 @@ function v11AutoExpected(S){if(!S||S.sid||!S.supplier||S.expected||S._expTouched
 
 /* ---------- I13 · since yesterday ---------- */
 function sinceYesterday(){const Y=d8add(t8(),-1);const ge=v=>{const d=dOnly(v);return d&&d>=Y;};const o={made:0,sent:0,shipIn:0,arr:0,vasy:0,ans:0};
-  (PODOCS||[]).forEach(p=>{if(!p||p.parentPoId)return;if(ge(p.createdAt))o.made++;if(ge(p.sentAt))o.sent++;fuCalls(p).forEach(c=>{if(ge(c.at))o.ans++;});});
-  (V11.shipments||[]).forEach(s=>{if(s.status==='Cancelled')return;if(ge(s.createdAt))o.shipIn++;if(ge(s.arrivedAt))o.arr++;});
-  (V11.bills||[]).forEach(b=>{if(v11BillStage(b).key==='billed'&&ge(b.vasyAt))o.vasy++;});return o;}
+  (PODOCS||[]).forEach(p=>{if(!p||p.parentPoId||p.closed)return;if(ge(p.createdAt))o.made++;if(ge(p.sentAt))o.sent++;fuCalls(p).forEach(c=>{if(ge(c.at))o.ans++;});});
+  (V11.shipments||[]).forEach(s=>{if(!v11Track(s))return;if(ge(s.createdAt))o.shipIn++;if(ge(s.arrivedAt))o.arr++;});
+  (V11.bills||[]).forEach(b=>{if(v11BillTrack(b)&&v11BillStage(b).key==='billed'&&ge(b.vasyAt))o.vasy++;});return o;}
 function sinceYesterdayHTML(){const o=sinceYesterday();const bits=[[o.made,'PO(s) made'],[o.sent,'sent'],[o.shipIn,'shipment(s) entered'],[o.arr,'arrived'],[navOK('buyer')?o.vasy:0,'bill(s) done in Vasy'],[o.ans,'answer(s) logged']].filter(x=>x[0]);
   return `<div class="small" style="margin-top:8px"><b>Since yesterday:</b> ${bits.length?bits.map(x=>`<span class="chip lite" style="font-size:.6rem">${x[0]} ${x[1]}</span>`).join(' '):'<span class="muted">nothing new yet</span>'}</div>`;}
 
@@ -10684,16 +10739,20 @@ function fixBuild(){const T=t8(),buyer=navOK('buyer'),out=[];
   const shL=s=>`<a class="linky mono" style="font-weight:700" onclick="v11ShipEdit('${esc(s.shipmentId)}')">${esc(s.shipmentNo)}</a> <span class="small muted">${esc(v11SupLabel(s.supplier,v11ShipPos(s.shipmentId)))}</span>`;
   const poL=p=>`<a class="linky mono" style="font-weight:700" onclick="poDetailOpen('${esc(p.poId)}')">${esc(fuNo(p))}</a> <span class="small muted">${supMask(p)}</span>`;
   const blL=b=>`<a class="linky mono" style="font-weight:700" onclick="v11BillOpen('${esc(b.billId)}')">${esc(b.billNo)}</a> <span class="small muted">${esc(b.supplier||'')}</span>`;
-  const ships=(V11.shipments||[]).filter(s=>s.status!=='Cancelled');
+  const ships=(V11.shipments||[]).filter(v11Track);
   add('noexp','Shipments in transit with no expected date','without it nobody knows when to expect the goods',ships.filter(s=>!s.arrivedAt&&!dOnly(s.expected)).map(s=>({ref:shL(s),txt:'shipped '+d8show(dOnly(s.shipDate)),btn:`<button class="btn ghost sm" onclick="v11ShipEditForm('${esc(s.shipmentId)}')">✎ Enter date</button>`})));
   add('nolr','Shipments in transit with no LR / transport','needed to chase the goods with the transporter',ships.filter(s=>!s.arrivedAt&&!String(s.lr||'').trim()&&!String(s.transport||'').trim()&&d8diff(dOnly(s.shipDate),T)>=1).map(s=>({ref:shL(s),txt:'shipped '+d8show(dOnly(s.shipDate)),btn:`<button class="btn ghost sm" onclick="v11ShipEditForm('${esc(s.shipmentId)}')">✎ Enter LR</button>`})));
   add('offpo','Shipments with off-PO products','products that are on no open PO — check they were really ordered',ships.filter(s=>v11ShipAllocs(s.shipmentId).some(a=>a.type==='OFFPO')).map(s=>({ref:shL(s),txt:v11ShipAllocs(s.shipmentId).filter(a=>a.type==='OFFPO').map(a=>(a.name||a.canon)+' × '+NUM(+a.qty||0)).join(', '),btn:`<button class="btn ghost sm" onclick="v11ShipEdit('${esc(s.shipmentId)}')">Open</button>`})));
-  if(buyer){const bills=(V11.bills||[]).filter(b=>v11BillStage(b).key!=='billed');
+  if(buyer){const bills=(V11.bills||[]).filter(b=>v11BillStage(b).key!=='billed'&&v11BillTrack(b));
     add('nosup','Bills without the supplier bill number','needed to match the supplier\'s invoice',bills.filter(b=>{const ln=v11BillLanes(b.billId);return (ln.g&&!String(b.supBillG||'').trim())||(ln.n&&!String(b.supBillN||'').trim());}).map(b=>({ref:blL(b),txt:v11BillStage(b).label,btn:`<button class="btn ghost sm" onclick="v11BillOpen('${esc(b.billId)}')">Open</button>`})));
-    add('mrp0','Bill lines with no MRP or selling price','the Vasy upload needs them',bills.map(b=>{const n=v11BillLinesOf(b.billId).filter(l=>(+l.qtyG>0&&(!(+l.mrpG>0)||!(+l.spG>0)))||(+l.qtyN>0&&(!(+l.mrpN>0)||!(+l.spN>0)))).length;return n?{ref:blL(b),txt:n+' line(s)',btn:`<button class="btn ghost sm" onclick="v11BillOpen('${esc(b.billId)}')">Open</button>`}:null;}).filter(Boolean));}
+    add('mrp0','Bill lines with no MRP or selling price — not in Vasy either','the Vasy upload needs them; lines Vasy has a price for are filled by themselves',bills.map(b=>{const n=v11BillLinesOf(b.billId).filter(l=>v11LineMsGap(l).none>0).length;return n?{ref:blL(b),txt:n+' line(s)',btn:`<button class="btn ghost sm" onclick="v11BillOpen('${esc(b.billId)}')">Open</button>`}:null;}).filter(Boolean));}
   const tops=(PODOCS||[]).filter(p=>p&&!p.parentPoId&&!p.closed);
   add('nosupp','POs with no supplier','a PO must have a supplier',tops.filter(p=>!String(p.supplier||'').trim()).map(p=>({ref:poL(p),txt:poUnitLines(p).length+' item(s)',btn:`<button class="btn ghost sm" onclick="poDetailOpen('${esc(p.poId)}')">Open</button>`})));
   add('newcode','POs with a temporary product code','product not in the master yet — create it in Vasy, then correct it in PO edit',tops.filter(p=>poUnitLines(p).some(u=>/^NEW:/i.test(String(u.l.code||'')))).map(p=>({ref:poL(p),txt:poUnitLines(p).filter(u=>/^NEW:/i.test(String(u.l.code||''))).map(u=>prodName(u.l.code,u.l.name)).join(', '),btn:`<button class="btn ghost sm" onclick="poDetailOpen('${esc(p.poId)}')">Open</button>`})));
+  if(buyer){const seen=new Map();tops.forEach(p=>poUnitLines(p).forEach(u=>{const c=v11Canon(u.l.code);const t=c&&prodTwin(c,u.l.name);if(!t)return;
+      const k=c;const o=seen.get(k)||{c,t,name:prodName(u.l.code,u.l.name),pos:new Set()};o.pos.add(fuNo(p));seen.set(k,o);}));   // [V1.1.10 R97]
+    add('oldcode','Products on open POs under an old code','Vasy has no product under this code; the same name exists in Vasy under another code — its MRP / selling are used and the upload file uses the Vasy code. Correct the code in the product master / request form so new POs use the Vasy code',
+      [...seen.values()].map(o=>({ref:`<span class="small"><b>${esc(o.name)}</b></span>`,txt:'old '+o.c+' → Vasy '+o.t.code+' · on '+[...o.pos].slice(0,4).join(', ')+(o.pos.size>4?' …':''),btn:''})));}
   if(buyer)add('price0','PO lines with no rate','the value of the PO is unknown',tops.filter(p=>poUnitLines(p).some(u=>!(+u.l.price>0))).map(p=>({ref:poL(p),txt:poUnitLines(p).filter(u=>!(+u.l.price>0)).length+' line(s) without a rate',btn:`<button class="btn ghost sm" onclick="poDetailOpen('${esc(p.poId)}')">Open</button>`})));
   return out;}
 function posFixList(){const L=fixBuild();const n=L.reduce((a,x)=>a+x.rows.length,0);
@@ -10798,7 +10857,7 @@ function askBuild(){
     const fd=fuNext(p);if(fd&&fd<=T&&!asks.length)add('med','fudue','Follow-up date '+d8show(fd)+' — ask for an update');
     if(asks.length)sx.pos.push({p,asks,stage,bal});
   });
-  (V11.shipments||[]).forEach(s=>{if(s.status==='Cancelled')return;
+  (V11.shipments||[]).forEach(s=>{if(!v11Track(s))return;
     const st=v11ShipState(s),bs=v11BillState(s.shipmentId);if(st==='transit')S(s.supplier||'—').transit++;
     if(st==='arrived'&&bs!=='none')return;
     const f=shfGet(s.shipmentId),age=d8diff(dOnly(s.shipDate),T);const asks=[];const add=(sev,kind,text)=>asks.push({sev,kind,text});
@@ -11040,11 +11099,11 @@ function todaySecs(){
     fuTodos(p).forEach(x=>{const d=dOnly(x.n.due);if(d&&d<=T)due.push(row(poLink(p),`${sup(p)} · 📝 ${esc(x.n.text||'')} <span class="small muted">(due ${esc(d8show(d))})</span>`,`<button class="btn ghost sm" onclick="podNoteToggle('${esc(p.poId)}',${x.idx});try{navBadgeDirty()}catch(e){}">✓ Done</button>`));});});
   sec('fudue','📝','Follow-ups & to-dos due','the follow-up date has come, or a to-do is due',due,buyer?'ask':'',buyer?'Ask by supplier':'');
   // shipments
-  const ships=(V11.shipments||[]).filter(s=>s.status!=='Cancelled');
+  const ships=(V11.shipments||[]).filter(v11Track);
   sec('shiplate','🚚','Shipments overdue','in transit and past the expected date — ask transport',ships.filter(s=>qv11Ok('ships',s,'overdue')).map(s=>row(shLink(s),`${sSup(s)} · expected ${esc(d8show(dOnly(s.expected)))} · ${esc(d8diff(dOnly(s.expected),T))} day(s) late${s.lr?' · LR '+esc(s.lr):''}`,`<button class="btn ghost sm" onclick="v11ShipEdit('${esc(s.shipmentId)}')">Open</button>`,'hot')),'ships:overdue','Shipments › Overdue');
   sec('arrnobill','📦','Arrived, not on a bill','goods are here — the bill is still to be entered',ships.filter(s=>qv11Ok('ships',s,'arrnobill')).map(s=>{const f=shfGet(s.shipmentId);
     return row(shLink(s),`${sSup(s)} · arrived ${esc(d8show(dOnly(s.arrivedAt)))}${f.bill==='group'?' · <span class="chip lite" style="font-size:.56rem">bill is in the group</span>':f.bill==='personal'?' · <span class="chip warn" style="font-size:.56rem">bill on personal phone</span>':''}`,`<button class="btn ghost sm" onclick="v11ShipEdit('${esc(s.shipmentId)}')">Open</button>`);}),'ships:arrnobill','Shipments › Arrived, not on a bill');
-  if(buyer){const bills=V11.bills||[];
+  if(buyer){const bills=(V11.bills||[]).filter(v11BillTrack);
     const bsec=(k,icon,title,why)=>sec(k,icon,title,why,bills.filter(b=>qv11Ok('bills',b,k)).map(b=>row(blLink(b),`<span class="small muted">${esc(b.supplier||'')}</span> · ${esc(v11BillStage(b).label)}${b.supBillG||b.supBillN?' · supplier bill '+esc([b.supBillG,b.supBillN].filter(Boolean).join(' / ')):''}`,`<button class="btn ghost sm" onclick="v11BillOpen('${esc(b.billId)}')">${esc(v11BillNext(b).label)}</button>`)),'bills:'+k,'Bills');
     bsec('readywait','🧾','Bill ready — goods not arrived','prepared before arrival; upload the MI once the goods are in');
     bsec('readymi','⬇','Bill ready → upload MI','goods have arrived — download the MI file and upload it in Vasy');
@@ -11111,7 +11170,7 @@ function posFuCal(){const T=t8();const ev=new Map();const put=(d,o)=>{const k=d<
     const nx=fuNext(p);if(nx&&nx<=end&&stage!=='done')put(nx,{i:'📞',t:'Follow-up '+link,d:nx});
     fuTodos(p).forEach(x=>{const d=dOnly(x.n.due);if(d&&d<=end)put(d,{i:'📝',t:link+' · '+esc(x.n.text||''),d});});
     const pr=dOnly(p.promised);if(pr&&bal>0&&pr<=end)put(pr,{i:'🤝',t:'Promised dispatch '+link,d:pr});});
-  (V11.shipments||[]).forEach(s=>{if(s.status==='Cancelled'||s.arrivedAt)return;const ex=dOnly(s.expected);
+  (V11.shipments||[]).forEach(s=>{if(!v11Track(s)||s.arrivedAt)return;const ex=dOnly(s.expected);
     const link=`<a class="linky mono" style="font-weight:700" onclick="v11ShipEdit('${esc(s.shipmentId)}')">${esc(s.shipmentNo||s.shipmentId)}</a> <span class="small muted">${esc(v11SupLabel(s.supplier,v11ShipPos(s.shipmentId)))}</span>`;
     if(ex&&ex<=end)put(ex,{i:'🚚',t:'Expected to arrive '+link,d:ex});
     const f=shfGet(s.shipmentId);if(dOnly(f.next)&&dOnly(f.next)<=end&&dOnly(f.next)>=T)put(dOnly(f.next),{i:'🚛',t:'Ask again about '+link,d:dOnly(f.next)});});
@@ -11279,7 +11338,7 @@ function ovDrill11(kind){const d=OV11[kind];if(!d)return;
     (d.go?`<div style="text-align:right;margin-top:8px"><a class="linky small" onclick="mClose('ovdrill-modal');todayGo('${d.go}')">open the full list with this filter →</a></div>`:'');
   mOpen('ovdrill-modal');}
 function posShipOverview(){
-  const T=t8();const ships=(V11.shipments||[]).filter(s=>s.status!=='Cancelled');OV11={};
+  const T=t8();const ships=(V11.shipments||[]).filter(v11Track);OV11={};
   const qty=s=>v11ShipAllocs(s.shipmentId).reduce((a,x)=>a+(+x.qty||0),0);
   const byExp=(a,b)=>String(dOnly(a.expected)||'9999').localeCompare(String(dOnly(b.expected)||'9999'));
   const transit=ships.filter(s=>!s.arrivedAt).sort(byExp),arrived=ships.filter(s=>s.arrivedAt).sort((a,b)=>String(b.arrivedAt).localeCompare(String(a.arrivedAt)));
@@ -11326,7 +11385,7 @@ function posShipOverview(){
       ${supRows.map((o,i)=>`<tr><td class="small">${esc(o.sup)}</td><td class="r num">${cell('st'+i,o.sup+' · in transit',o.transit)}</td><td class="r num">${cell('so'+i,o.sup+' · overdue',o.over,'color:var(--non);font-weight:700')}</td><td class="r num">${cell('sn'+i,o.sup+' · arrived, no bill',o.nobill)}</td><td class="r num">${cell('sa'+i,o.sup+' · arrived (90 d)',o.arr90)}</td><td class="r num">${avg(o.days)!=null?avg(o.days)+' d':'·'}</td></tr>`).join('')}</tbody></table></div>`:''}`;}
 function posBillOverview(){
   if(!navOK('buyer'))return `<div class="card"><div class="empty">Bills — Purchase team / Management only.</div></div>`;
-  const T=t8();const bills=V11.bills||[];const st=b=>v11BillStage(b).key;OV11={};
+  const T=t8();const bills=(V11.bills||[]).filter(v11BillTrack);const st=b=>v11BillStage(b).key;OV11={};
   const tot=b=>{try{const t=JSON.parse(b.totalsJson||'{}')||{};return {w:+t.wTotal||0,n:+t.nTotal||0};}catch(e){return {w:0,n:0};}};
   const inr=v=>'₹'+Math.round(v).toLocaleString('en-IN');
   const age=b=>d8diff(dOnly(b.readyAt)||dOnly(b.billDate)||dOnly(b.createdAt),T);
@@ -11349,7 +11408,7 @@ function posBillOverview(){
   const supRows=[...bySup.values()].sort((a,b)=>b.v-a.v);
   const oldest=open.slice().sort((a,b)=>(age(b)||0)-(age(a)||0)).slice(0,8).map(b=>({b,extra:(age(b)||0)+' d'}));
   const openL=open.map(b=>({b,extra:(age(b)||0)+' d'}));
-  const noBillShips=(V11.shipments||[]).filter(s=>s.status!=='Cancelled'&&v11BillState(s.shipmentId)==='none');
+  const noBillShips=(V11.shipments||[]).filter(s=>v11Track(s)&&v11BillState(s.shipmentId)==='none');
   return `<div class="ovgrid">
       ${ovTileD('bd','Draft',k('draft'),'still being entered','','bill','bills:draft')}
       ${ovTileD('brw','Ready — goods not arrived',k('readywait'),'prepared before arrival','','bill','bills:readywait')}

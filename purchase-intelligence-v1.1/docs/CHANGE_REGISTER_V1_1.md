@@ -420,3 +420,30 @@ No production change is complete until this log is updated.
 - Tests: `tests/server/hspeed.js` (sheet work per save, reply = fresh read, cache off after the request), `tests/dashboard/t43.js` (connection window from any screen, queued saves, retries, delete not repeated, "not saved" window keeps the draft, connect → waiting save goes through). All earlier tests; button audit 3,329 — 0 problems. A first version left the cache on after a request — caught by the lot-conversion undo test and fixed before delivery.
 
 **V2 learning** — records should be read-only by default with an explicit edit action, and every edit should store a structured diff (field, old, new, who, when, why); roles must be enforced on the server, not only in the screen.
+
+---
+
+### <<LIVE_DATE_1110>> — V1.1.10 (dashboard file only) — R95 · R96 · R97
+
+**Requirement** — closed POs must show nothing in any tracking screen (R95); clearer names for the scope switch (R96); bill lines must get MRP / selling for products that are in the master and Supabase (R97).
+
+**Files changed** — `frontend/VT_Purchase_Intelligence_V1_1.html` (chip "V1.1.10 · Vaigai"):
+- R95: helpers `poIsClosedDoc`, `v11ShipClosedOnly`, `v11Track`, `v11BillClosedOnly`, `v11BillTrack` (short memo, reset on close). Used in `briefBuild`, `posReminders`, `qv11Ok` (every quick view except "all"), `askBuild`, `todaySecs`, `posFuCal`, `fixBuild`, `posShipOverview`, `posBillOverview`, "since yesterday", the requests "on the way" index, and the "In progress" scope of the Shipments / Bills lists; "PO closed" chip in those lists.
+- R96: `#pos-scope` "Show: ⏳ Pending · Pending + received"; `#ships-scope` "⏳ In progress · All incl. done" (values unchanged).
+- R97: `prodTwin`, `prodPriceCode`, `prodUpCode`, `prodTwinNote`, `v11LineMsGap`. `miMkRow` and `v11DefMS` read prices of the Vasy code with the same name when the line's code has no Vasy price (only when exactly one Vasy product has that name); `v11FillMS` treats a saved 0 as blank; `v11VasyRows` writes the Vasy code and uses the Vasy value for a saved blank / 0; bill view shows "≈ value" for unsaved values and an "old code · Vasy code …" note; Fix list "Bill lines with no MRP or selling price" counts only lines Vasy cannot fill, new item "Products on open POs under an old code".
+
+**Data / Sheet / API changes** — none. **Backward-compatibility impact** — none; server stays 2.8. Closing still sets `closed` / `closedAt` / `closedBy`.
+
+**Deployment** — <<NEW_VERSION_1110>> (dashboard file only — no Apps Script deployment).
+
+**Tests performed** — `tests/dashboard/t44.js` (the same data before and after closing: everything visible before, nothing after, in Daily brief / Today / Ask / calendar / fix list / overviews / reminders / Board / Goods check; lists; scope labels; old-code prices, upload code, bill view, edit fill, fix list, MI preview; the V1.1.9c file fails these checks); full `run_all.sh` — self-tests 42 + 54, all dashboard tests, 3,329 buttons pressed, 0 problems.
+- Data check (Supabase, read-only, 14 Oct): erp_snapshot SLV202722SNA MRP 29.33 / selling 24.34, SLV202722SNA/ 31.80 / 22.26; sku_master also has SLV2ASN2722 (nongst SLV2ASN2722/, last seen in sales May 2024, not in erp_snapshot); 1,077 sku_master rows have no erp_snapshot code, 524 of them have a priced product with the same name.
+- LIVE checks: <<LIVE_CHECKS_1110>>
+
+**Result** — <<RESULT_1110>>
+
+**Known issues** — the old codes stay in the product list (request form / New PO) until they are made inactive in Supabase `sku_master`; a same-name product is used only when exactly one Vasy product has that name. Shipments / bills of a closed PO that are not finished in Vasy no longer show in Today — the close-with-reason plan (R98) adds a check before closing.
+
+**V2 learning** — "closed" must be one rule applied by every screen from one place; product identity needs one code per physical product (aliases resolved on the server), not name matching in the browser.
+
+> Note (27 Nov 2026): this commit was rebuilt from the delivered file `outputs/v11-1-10/VT_Purchase_Intelligence_V1_1.html` after the original local commit (63ed1c5, never pushed) was lost with the working environment. Same file, same test (t44 re-run: all pass).
