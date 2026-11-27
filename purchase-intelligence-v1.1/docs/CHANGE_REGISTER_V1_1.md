@@ -474,3 +474,37 @@ No production change is complete until this log is updated.
 **V2 learning** — a PO's end state (result, reason, what was not done) is a first-class record, not a flag; requests and POs need a shared line identity so a balance can return to its request instead of a new one.
 
 > Note (27 Nov 2026): rebuilt from the delivered files `outputs/v11-1-11/` after the original local commit (2d580ec, never pushed) was lost with the working environment; t45 and hreq re-created and re-run against those files (all pass). t45 now checks "Operations cannot reopen" so it stays valid after the 27 Nov rule change (R98 update in V1.1.12).
+
+---
+
+### <<LIVE_DATE_1112>> — V1.1.12 + server 2.10 + products 1.3 — R102 · R103 · R104 · R105 · R106 · R98 update
+
+**Requirement** — owner 27 Nov 2026, priority before the PO History redesign: bill window Tab order and jumping cursor (R102); pending-only lines in the All POs / Fund planning download, plus other useful filters (R103); a closed PO marked closed inside shipments and bills (R104); precise By product search (R105); complete product data from Supabase with the master sheet kept for comparison and mismatches flagged (R106); Operations may close, Purchase team may reopen (R98 update).
+
+**Files changed**
+- `frontend/VT_Purchase_Intelligence_V1_1.html` (chip "V1.1.12 · Vaigai"):
+  - R102: `v11BillQtyDone` redraws after the cursor has moved (setTimeout) through `v11BillRedrawKeep(focusId)` (keeps both scroll positions, re-focuses and selects); `v11BillKey` (Tab / Enter / Shift) over `B11_KEYS` = qtyG, rateG, qtyN, rateN, then the next visible line; qty / rate boxes get `onkeydown` and `onwheel="this.blur()"`; lines table wrapper id `b11-scroll`.
+  - R103: `fundOrderedRows` → `fundExpLines` (`FUND_EXP.lines` all / open / pending / transit; totals recomputed with `fundTot`; `FUND_EXP_N` counts), `fundExpHTML` (preview bar), `fundExpSet`, `fundPrevTog`, `fundByProduct`; Excel "Lines" header row and "By product" sheet; PDF subtitle. `FUND_EXP` saved in localStorage `vt_fund_exp`.
+  - R104: `v11PoClosed`, `v11PoText`, `VT_PO_CLOSED_MINI`; used in `v11PoLink`, `v11SvPart`, `v11ShipLabel`; `v11BillClosedPos` in the Bills list.
+  - R105: `sWords` adds neighbouring size parts as extra words (`W.joined`); `sTokens` turns a typed size (30*40) into one token (3040); `sMatch` never chains numbers, "number inside a code" skips sizes and needs a word with letters, no reversed match for numbers; `sRun` soft mode adjusted.
+  - R106: `applyLiveData` reads source, hsn, stockW, stockWo, lastBuy, mName, mMrpG, mMrpN, mCostG, mCostN, check, vasyUpd, costSrc and `productSync`; new view `prodcheck` (Analyse › Product data check: `posProdCheck`, `pckRows`, `pckBodyHTML`, `pckSet`, `pckExcel`; Purchase team / Management); `prodCheckChip` in By product.
+  - R98 update: `closeCan` allows every mode except View only; `poReopen` needs Purchase team or Management.
+- `apps-script/ProductsApi.js` (**products 1.3**): reads Supabase `stock_live` and `purchase_bill_data` (optional — refused tables are reported, the sync goes on); `prodLastCost_` (last bill per item code, rate after discount 1 / 2 and flat discount, excl GST), `prodFlags_`, `prodNormName_`, `prodDiff_`; GST Price / NonGST Price = last Vasy bill cost, else master; 12 columns appended; report lists cost sources, table rows and every Check count.
+- `apps-script/Code.js`: `PROD_HEADERS` + 12 columns (HSN, Stock w, Stock wo, Last Purchase, Master Name, Master MRP w, Master MRP wo, Master Cost w, Master Cost wo, Check, Vasy Updated, Cost Source); `syncProducts` uses Supabase unless `V11_PRODUCTS_SB` = off (it used to need = on); master-only sync pads rows to the wider tab; `getProducts` returns the new fields; `prodDate_`, `readProductSyncInfo_`.
+- `apps-script/LiveApi 7.2.js` (server **2.10**): the data reply carries `productSync` {at, count, source}.
+
+**Data / Sheet / API changes** — Products tab: 12 columns appended after P (older readers use only A–P). GST Price / NonGST Price now hold the last Vasy purchase bill cost when there is one (column "Cost Source" says which). Data reply: `productSync`. No other sheet changes.
+
+**Backward-compatibility impact** — V1.1.11 and older dashboards keep working with the wider tab (they read A–P). V1.1.12 on an older server: everything works; the Product data check says the old sync is still running. Deploy order: Apps Script first, run `syncProducts` once, then the dashboard file.
+
+**Deployment** — <<NEW_VERSION_1112>>.
+
+**Tests performed** — `tests/dashboard/t46.js` (27 checks: Tab path, Shift+Tab, Enter, cursor kept through a redraw after Tab and after a click; download lines all / not shipped yet / on the way, lines-left-out note, Excel header + By-product sheet, column switch in the preview, remembered choice; shipment label / window / Bills list / bill window mark only the closed PO; "3040", "30*40", "40*5", "sleeve 20"; product fields, Product data check counts / tiles / master values / Any difference / Excel / ⚠ chip / not-from-Supabase warning / hidden for Operations; Operations can close, Purchase team can reopen, Operations cannot reopen); `tests/server/hprod3.js` (Supabase used with no switch set; cost from the latest Vasy bill after discount; stock, HSN, last purchase, master values, Check flags; getProducts fields; report counts; stock / bills refused → sync still writes, cost falls back to master, report says why; switch off → master only, no Supabase call, rows padded); `t45` made version-aware (R98 update); full `run_all.sh`: self-tests 42 + 54, product syncs, conversion undo IDENTICAL, every dashboard test t28–t46, 3,346 buttons pressed, 0 problems. Patch scripts rebuilt the file byte-identical from V1.1.11. Screenshots of the bill window, the download preview, Product data check (desktop + phone) and By product checked.
+- Supabase checks (read-only, 27 Nov): see R106.
+- LIVE checks: <<LIVE_CHECKS_1112>>
+
+**Result** — <<RESULT_1112>>
+
+**Known issues** — sku_master (w / wo pairing, clean names) and purchase_sku_analytics have not been refreshed in Supabase since 23 Sep; products added in Vasy since then still come through erp_snapshot, paired by code. The old-code clean-up (R100 / C5) is still to do. Other searches that use the compact (no-word) mode — All POs / Fund / History search boxes — still match a digit run anywhere.
+
+**V2 learning** — one product identity service fed by Vasy, with the master sheet retired; numbers and sizes need their own search rules, separate from word chains; screens that redraw must own focus.

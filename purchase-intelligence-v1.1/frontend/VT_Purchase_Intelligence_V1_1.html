@@ -689,7 +689,7 @@ html[data-theme="dark"] .live-conn{background:#23201c}
     </span>
 
     <span class="nav-right"><span class="vtq"><input id="vt-q" placeholder="🔍 PO · SH · BL · LR · product  ( / )" autocomplete="off" oninput="vtQRun(this.value)" onfocus="vtQRun(this.value)" onkeydown="vtQKey(event)" onblur="setTimeout(()=>{const b=document.getElementById('vt-qr');if(b)b.style.display='none';},200)"><div id="vt-qr" class="vtq-r" style="display:none"></div></span><span id="mode-chip" class="mode-chip ops" title="Your current access level">Operations</span>
-    <span class="nav-ver" title="Purchase Intelligence V1.1 — transitional upgrade (multi-PO shipments + bills)">V1.1.11 · Vaigai</span></span>
+    <span class="nav-ver" title="Purchase Intelligence V1.1 — transitional upgrade (multi-PO shipments + bills)">V1.1.12 · Vaigai</span></span>
   </nav>
   <nav id="subnav" style="display:none"></nav>
 </header>
@@ -1843,8 +1843,10 @@ function vtSetFuzzy(on){SEARCH_FUZZY=!!on;try{localStorage.setItem('vt_search_fu
   try{if(typeof poRunSearch==='function'&&document.getElementById('po-q'))poRunSearch();}catch(e){}}
 function sCompact(s){return String(s==null?'':s).toLowerCase().replace(/[^a-z0-9.]/g,'');}
 function sRev(s){return String(s).split('').reverse().join('');}
-function sTokens(q){return String(q||'').toLowerCase().trim().split(/[\s]+/).filter(Boolean)
-  .flatMap(t=>t.split(/[*x×\-]/))              // 10*10 / 11-43 → two tokens (dimension separators)
+function sTokens(q){return String(q||'').toLowerCase().trim()
+  .replace(/\d+(?:\.\d+)?(?:\s*[*x×\-]\s*\d+(?:\.\d+)?)+/g,m=>m.split(/\s*[*x×\-]\s*/).join(''))   // [V1.1.12 R105] a typed size 30*40 = parts next to each other ("3040")
+  .split(/[\s]+/).filter(Boolean)
+  .flatMap(t=>t.split(/[*x×\-]/))              // leftover separators
   .map(t=>t.replace(/[^a-z0-9.]/g,'')).filter(Boolean);}
 // the raw dimension phrase, digits joined by '*', e.g. "10*10" from "10*10 mm" — used for exact-dimension ranking
 // the exact multi-part number the user typed: "10*10", "11-43", "26*35*30" → normalised with '*'
@@ -1858,7 +1860,13 @@ function sDimNorm(s){return String(s||'').toLowerCase().replace(/(\d)\s*[*x×\-]
    matched inside "elbow" and strict behaved just like fuzzy. Now a token must begin a word
    (or be a whole word); digits may also match a number appearing anywhere in a word, since
    sizes are written many ways (262, 20*98). Fuzzy keeps the loose substring behaviour. */
-function sWords(s){return String(s||'').toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean);}
+function sWords(s){const raw=String(s||'').toLowerCase();const W=raw.split(/[^a-z0-9.]+/).filter(Boolean);
+  // [V1.1.12 R105] sizes: 30*40*31 also gives the words 3040, 4031, 304031 (neighbouring parts only),
+  // so "3040" finds 30*40 sizes and NOT 30*39*40 or 17*28*30(40*5)
+  const J=new Set();const re=/\d+(?:\.\d+)?(?:\s*[*x×\-]\s*\d+(?:\.\d+)?)+/g;let m;
+  while((m=re.exec(raw))){const parts=m[0].split(/\s*[*x×\-]\s*/);
+    for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length&&j<i+4;j++){const w=parts.slice(i,j+1).join('');if(!J.has(w)){J.add(w);W.push(w);}}}
+  W.joined=J;return W;}
 function sTokMatchWords(t,words){
   for(const w of words){
     if(w===t||w.startsWith(t))return true;                 // whole word or word prefix
@@ -1894,9 +1902,10 @@ function sMatch(c,r,toks,words){
     return toks.every(t=>{
       let wi=-1;for(let i=0;i<W.length;i++){if(!used[i]&&W[i]===t){wi=i;break;}}      // exact word
       if(wi<0)for(let i=0;i<W.length;i++){if(!used[i]&&W[i].startsWith(t)){wi=i;break;}} // prefix
-      if(wi<0&&/^[0-9.]{3,}$/.test(t))for(let i=0;i<W.length;i++){if(!used[i]&&W[i].includes(t)){wi=i;break;}} // number inside a code
-      if(wi<0){const ch=sChain(t,W,used);if(ch){ch.forEach(i=>used[i]=true);return true;}}   // [R36] "r3h" → R3 H2, "brf10npp" → BRF 10N … PP
-      if(wi<0)return c.indexOf(sRev(t))>=0;
+      const num=/^[0-9.]+$/.test(t);
+      if(wi<0&&num&&t.length>=3)for(let i=0;i<W.length;i++){if(!used[i]&&!(W.joined&&W.joined.has(W[i]))&&/[a-z]/.test(W[i])&&W[i].includes(t)){wi=i;break;}} // number inside a code (SLV304031S) — [R105] not inside a size
+      if(wi<0&&!num){const ch=sChain(t,W,used);if(ch){ch.forEach(i=>used[i]=true);return true;}}   // [R36] "r3h" → R3 H2, "brf10npp" → BRF 10N … PP — [R105] never for numbers
+      if(wi<0)return num?false:c.indexOf(sRev(t))>=0;
       used[wi]=true;return true;
     });
   }
@@ -1955,7 +1964,7 @@ function sRun(list,q,limit){
   const dim=sDimPhrase(q);
   const dimToks=dim?dim.split('*'):[];
   // [v7.2] descriptor words after a dimension are SOFT: a same-size sibling still shows.
-  const softMode=!!dim&&toks.length>dimToks.length;
+  const softMode=!!dim&&toks.length>1;   // [R105] the size is one token now
   const wf=e=>e.w||sWords(e.t||e.name||e.code||'');
   let hits=list.filter(e=>{
     if(sMatch(e.c,e.r,toks,wf(e)))return true;
@@ -3193,6 +3202,12 @@ function applyLiveData(d){
     const nP=(p.nonPrice!==''&&p.nonPrice!=null)?+p.nonPrice:0;
     const price=gP||nP||0;
     PRODUCTS.set(code,{name:String(p.name||'').trim(),brand:String(p.brand||'').trim(),cat:String(p.category||'').trim(),subcat:String(p.subcategory||'').trim(),price:price,gstPrice:gP,nonPrice:nP,gstCode:p.gstCode||'',nonCode:p.nonCode||'',gstMrp:+p.gstMrp||0,nonMrp:+p.nonMrp||0,gstSp:+p.gstSp||+p.gstSell||+p.gstSelling||+p.sellingPrice||+p.sell||0,nonSp:+p.nonSp||+p.nonSell||+p.nonSelling||+p.sellingPrice||+p.sell||0,unit:String(p.unit||'').trim(),gstPct:+p.gstPct||0,source:String(p.source||'')});});
+  // [V1.1.12 R106 · products 1.3] stock, HSN, last Vasy purchase, master values beside the Vasy ones, differences
+  (d.products||[]).forEach(p=>{const code=String(p.code||'').trim().replace(/\/+$/,'');const o=code&&PRODUCTS.get(code);if(!o)return;
+    const n=v=>(v===''||v==null||isNaN(+v))?'':+v;
+    Object.assign(o,{src:String(p.source||''),hsn:String(p.hsn||''),stockW:n(p.stockW),stockWo:n(p.stockWo),lastBuy:String(p.lastBuy||''),mName:String(p.mName||''),
+      mMrpG:n(p.mMrpG),mMrpN:n(p.mMrpN),mCostG:n(p.mCostG),mCostN:n(p.mCostN),check:String(p.check||''),vasyUpd:String(p.vasyUpd||''),costSrc:String(p.costSrc||'')});});
+  PROD_SYNC=d.productSync||{};
   // requests
   REQ=[];let idx=0;
   (d.requests||[]).forEach(r=>{
@@ -4698,6 +4713,10 @@ function v11ApplyData(d){
    Saving is online-only; the server gives the shipment number. */
 let S11_SCOPE='open', S11_Q='', S11=null, S11_ROWN=0, S11_BUSY=false;
 function v11PoLabel(po){const p=podocFind(po);return (p&&p.realNo)?p.realNo:po;}
+/* [V1.1.12 R104] is this PO (or its parent, for a split part) closed? */
+function v11PoClosed(po){const p=po&&podocFind(po);if(!p)return false;try{return poIsClosedDoc(p);}catch(e){return !!p.closed;}}
+function v11PoText(po){return v11PoLabel(po)+(v11PoClosed(po)?' (closed)':'');}
+const VT_PO_CLOSED_MINI='<span class="chip" style="font-size:.52rem;padding:0 5px;margin-left:3px;background:#6B6359;color:#fff;border-color:transparent" title="this PO is closed — see Analyse › PO History">closed</span>';
 function v11IsOps(){return (typeof VT_MODE!=='undefined'&&VT_MODE==='ops');}
 function v11ShipAllocs(sid){return (V11.allocs||[]).filter(a=>a.shipmentId===sid);}
 function v11ShipPos(sid){return [...new Set(v11ShipAllocs(sid).filter(a=>a.poNumber).map(a=>a.poNumber))];}
@@ -5168,7 +5187,7 @@ function v11ShipNewFromPo(poId,only){
 function v11BillLink(b){return v11IsOps()?`<span class="mono">${esc(b.billNo)}</span>`:`<a class="linky mono" title="open the bill" onclick="event.stopPropagation();mClose('ship11-modal');v11BillOpen('${esc(b.billId)}')">${esc(b.billNo)}</a>`;}
 function v11ShipLink(sid){const s=v11ShipById(sid);return `<a class="linky mono" title="open the shipment" onclick="event.stopPropagation();v11ShipEdit('${esc(sid)}')">${esc((s&&s.shipmentNo)||sid)}</a>`;}
 function v11Front(id){const m=document.getElementById(id);if(m&&m.parentNode&&m!==document.body.lastElementChild)document.body.appendChild(m);mOpen(id);}
-function v11PoLink(po){return `<a class="linky mono" title="open the PO" onclick="event.stopPropagation();v11OpenPo('${esc(po)}')">${esc(v11PoLabel(po))}</a>`;}
+function v11PoLink(po){return `<a class="linky mono" title="open the PO" onclick="event.stopPropagation();v11OpenPo('${esc(po)}')">${esc(v11PoLabel(po))}</a>${v11PoClosed(po)?VT_PO_CLOSED_MINI:''}`;}
 function v11OpenPo(po){const p=podocFind(po);if(!p){toast('PO '+po+' is not on this device — sync first.');return;}poDetailOpen(po);}
 function v11AddPicked(){const code=pickerCode('s11add');if(!code){toast('Search and pick a product first.');return;}v11AddRow(code,'');}
 function v11QtySet(k,v){const r=v11Row(k);if(!r)return;r.qty=Math.max(0,+v||0);
@@ -5239,7 +5258,7 @@ function r2(v){return Math.round(((+v||0)+Number.EPSILON)*100)/100;}
 function v11ShipQty(sid,canon){return v11ShipAllocs(sid).filter(a=>a.canon===canon).reduce((a,x)=>a+(+x.qty||0),0);}
 function v11Unbilled(sid,canon,exceptBill){const b=(V11.billLines||[]).filter(l=>l.shipmentId===sid&&l.canon===canon&&l.billId!==exceptBill).reduce((a,l)=>a+(+l.qtyG||0)+(+l.qtyN||0),0);
   return Math.max(0,v11ShipQty(sid,canon)-b);}
-function v11ShipLabel(sid){const s=v11ShipById(sid);if(!s)return sid;return s.shipmentNo+' · '+(dOnly(s.shipDate)||'')+' · '+(v11ShipPos(sid).map(v11PoLabel).join(', ')||'off-PO');}
+function v11ShipLabel(sid){const s=v11ShipById(sid);if(!s)return sid;return s.shipmentNo+' · '+(dOnly(s.shipDate)||'')+' · '+(v11ShipPos(sid).map(v11PoText).join(', ')||'off-PO');}
 // shipments (any supplier) carrying a product, newest last
 function v11ShipsCarrying(canon){const ids=new Set((V11.allocs||[]).filter(a=>a.canon===canon).map(a=>a.shipmentId));
   return (V11.shipments||[]).filter(s=>ids.has(s.shipmentId)&&s.status!=='Cancelled').sort((a,b)=>String(a.shipmentNo).localeCompare(String(b.shipmentNo)));}
@@ -5269,7 +5288,7 @@ function v11BillsRender(){
       return `<tr><td><a class="linky mono" style="font-weight:700" onclick="v11BillOpen('${esc(b.billId)}')">${esc(b.billNo)}</a>${b.locked?' 🔒':''}${v11BillClosedOnly(b)?'<div>'+VT_CLOSED_CHIP+'</div>':''}</td>
         <td class="mono small">${esc(dOnly(b.billDate)||'')}</td><td class="small">${esc(b.supplier)}</td>
         <td class="small mono">${[b.supBillG&&('w '+b.supBillG),b.supBillN&&('wo '+b.supBillN)].filter(Boolean).map(esc).join('<br>')||'—'}</td>
-        <td class="small mono">${sh.map(v11ShipLink).join('<br>')||'<span class="muted">none — empty</span>'}</td>
+        <td class="small mono">${sh.map(v11ShipLink).join('<br>')||'<span class="muted">none — empty</span>'}${(()=>{const cl=v11BillClosedPos(b);return cl.length&&!v11BillClosedOnly(b)?`<div class="small" style="color:#6B6359;font-family:inherit">🔒 closed: ${cl.map(esc).join(', ')}</div>`:'';})()}</td>
         <td class="r num">${t.wTotal!=null?INR2(t.wTotal):'—'}</td><td class="r num">${t.nTotal!=null?INR2(t.nTotal):'—'}</td>
         <td><span class="chip" style="font-size:.6rem;background:${c[1]};color:#fff;border-color:transparent">${c[0]}</span>${(()=>{const nx=v11BillNext(b);return nx.key==='billed'?'':`<div><button class="btn ghost sm" style="margin-top:3px;font-size:.62rem" onclick="v11BillOpen('${esc(b.billId)}')" title="next step in Vasy">${esc(nx.label)}</button></div>`;})()}</td>
         <td class="small mono">${[b.miG&&('MI w '+b.miG),b.miN&&('MI wo '+b.miN),b.vasyG&&('Bill w '+b.vasyG),b.vasyN&&('Bill wo '+b.vasyN)].filter(Boolean).map(esc).join('<br>')||'—'}</td></tr>`;}).join('')}</tbody></table></div>`;
@@ -5380,7 +5399,7 @@ function v11BillModal(){
     const flag=Math.abs(billedOther+mine-shipQ)>0.0005?`<span class="chip" style="font-size:.52rem;background:var(--non);color:#fff;border-color:transparent" title="all bills: ${NUM(billedOther+mine)} · shipment: ${NUM(shipQ)}">recheck</span>`:'';
     const shSel=view?`<span class="small mono">${esc(v11ShipLabel(l.shipmentId))}</span>`:`<select class="po-in" style="max-width:230px;font-size:.7rem"${dis} onchange="v11BillLineShip('${k}',this.value)">${v11ShipsCarrying(l.canon).map(s=>`<option value="${esc(s.shipmentId)}"${s.shipmentId===l.shipmentId?' selected':''}>${esc(v11ShipLabel(s.shipmentId))}</option>`).join('')}</select>`;
     const _d={};const dv=f=>{const ln=f.slice(-1)==='N'?'n':'g';if(!_d[ln])_d[ln]=v11DefMS(l.shipmentId,l.canon,ln);return +(/^mrp/.test(f)?_d[ln].mrp:_d[ln].sp)||0;};
-    const inp=(f,w,step)=>view?(/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)&&dv(f)>0?`<span class="num muted" title="not saved on the bill — this is the Vasy / last-purchase value; the upload file uses it. ✎ Edit bill → Save stores it.">≈ ${esc(String(dv(f)))}</span>`:`<span class="num${/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)?' b11-need-t':''}">${l[f]===''||l[f]==null?'·':esc(String(l[f]))}</span>`):`<input class="po-in${/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)?' b11-need':''}" id="b11-${f}-${k}" type="number" min="0" step="${step||'any'}" style="width:${w}px" value="${l[f]===''||l[f]==null?'':l[f]}"${dis} oninput="v11BillSet('${k}','${f}',this.value)"${(f==='qtyG'||f==='qtyN')?` onchange="v11BillQtyDone('${k}')"`:''}>`;
+    const inp=(f,w,step)=>view?(/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)&&dv(f)>0?`<span class="num muted" title="not saved on the bill — this is the Vasy / last-purchase value; the upload file uses it. ✎ Edit bill → Save stores it.">≈ ${esc(String(dv(f)))}</span>`:`<span class="num${/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)?' b11-need-t':''}">${l[f]===''||l[f]==null?'·':esc(String(l[f]))}</span>`):`<input class="po-in${/^(mrp|sp)[GN]$/.test(f)&&!(+l[f]>0)?' b11-need':''}" id="b11-${f}-${k}" type="number" min="0" step="${step||'any'}" style="width:${w}px" value="${l[f]===''||l[f]==null?'':l[f]}"${dis} oninput="v11BillSet('${k}','${f}',this.value)"${(f==='qtyG'||f==='qtyN')?` onchange="v11BillQtyDone('${k}')"`:''}${/^(qty|rate)[GN]$/.test(f)?` onkeydown="v11BillKey(event,'${k}','${f}')" onwheel="this.blur()"`:''}>`;
     return `<tr data-t="${esc((prodName(l.code,l.name)+' '+l.canon).toLowerCase())}"><td class="r small muted">${ix+1}</td>
       <td class="small" style="min-width:150px">${esc(prodName(l.code,l.name))}<div class="mono small muted">${esc(l.canon)} ${flag}</div>${prodTwinNote(l.canon,l.name)}</td>
       <td>${shSel}<div class="small muted">shipped ${NUM(shipQ)}${billedOther>0?' · on other bills '+NUM(billedOther):''}</div></td>
@@ -5417,7 +5436,7 @@ function v11BillModal(){
       return (fill&&view?`<div class="small" style="color:#9A6212;margin:4px 0">≈ ${fill} line(s) have no MRP / selling saved on this bill, but Vasy has them (shown as ≈ — the upload file uses them). ${B.locked?'':'<a class="linky" onclick="v11BillEdit()">✎ Edit bill</a> → Save to store them.'}</div>`:'')+
         (none?`<div class="small" style="color:var(--danger,#D93025);margin:4px 0">⚠ ${none} line(s) have no MRP / selling price (red boxes) and Vasy has none for these products yet — type it here, and set it in Vasy too.</div>`:'');})()}
     ${B.lines.length?`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><input class="po-in" style="width:260px" placeholder="🔍 find a product on this bill…" value="${esc(B._find||'')}" oninput="v11BillFind(this.value)"><span class="small muted" id="b11-find-n"></span><span style="flex:1"></span><span class="small"><b>${B.lines.length}</b> line(s)</span></div>`:''}
-    <div style="overflow:auto;max-height:52vh"><table class="sp-tbl"><thead><tr><th>#</th><th>Product</th><th>Shipment (POs)</th>
+    <div id="b11-scroll" style="overflow:auto;max-height:52vh"><table class="sp-tbl"><thead><tr><th>#</th><th>Product</th><th>Shipment (POs)</th>
       <th class="sp-w" style="background:var(--gst);color:#fff">w qty</th><th class="sp-w" style="background:var(--gst);color:#fff">w rate ₹ ${GT(0)}</th>
       <th class="sp-n" style="background:var(--non);color:#fff">wo qty</th><th class="sp-n" style="background:var(--non);color:#fff">wo rate ₹ <span class="gtag ex" title="Non-GST bill — no tax">no GST</span></th><th class="r" title="w qty + wo qty">Total qty</th>
       <th>GST%</th><th title="upload the w side under the / code">/ name</th><th title="filled from the last purchase / Vasy / master / PO — change if needed">MRP ${GT(1)}</th><th title="filled from the last purchase / Vasy / master / PO — incl GST, goes into the file as typed">Selling ${GT(1)}</th><th></th></tr></thead>
@@ -5461,7 +5480,29 @@ function v11BillSet(k,f,v){const l=v11BillLine(k);if(!l)return;const ms=/^(mrp|s
   if(ms){const el=document.getElementById('b11-'+f+'-'+k);if(el)el.classList.toggle('b11-need',!(+l[f]>0));}
   v11BillTot();}
 function v11BillQtyDone(k){const l=v11BillLine(k);if(!l)return;const now=[+l.qtyG>0,+l.qtyN>0].join(',');
-  const was=l._lanes;delete l._lanes;if(was!=null&&was!==now)v11BillModal();}
+  const was=l._lanes;delete l._lanes;
+  // [V1.1.12 R102] the redraw waits until the cursor has moved, then puts it back where it went (it used to jump)
+  if(was!=null&&was!==now)setTimeout(()=>{const a=document.activeElement;v11BillRedrawKeep(a&&a.id&&document.getElementById('b11-body').contains(a)?a.id:'');},0);}
+/* [V1.1.12 R102] redraw the bill window without losing the cursor or the scroll position */
+function v11BillRedrawKeep(focusId){const m=document.querySelector('#bill11-modal .modal'),sc=document.getElementById('b11-scroll');
+  const t1=m?m.scrollTop:0,t2=sc?sc.scrollTop:0;v11BillModal();
+  const m2=document.querySelector('#bill11-modal .modal'),sc2=document.getElementById('b11-scroll');if(m2)m2.scrollTop=t1;if(sc2)sc2.scrollTop=t2;
+  if(focusId){const e=document.getElementById(focusId);if(e&&!e.disabled){e.focus();try{e.select();}catch(x){}}}}
+/* [V1.1.12 R102] Tab / Enter: w qty → w rate → wo qty → wo rate → next line's w qty (Shift goes back) */
+const B11_KEYS=['qtyG','rateG','qtyN','rateN'];
+function v11BillKey(ev,k,f){if(!ev||(ev.key!=='Tab'&&ev.key!=='Enter'))return;
+  const rows=[...document.querySelectorAll('#b11-body input[id^="b11-qtyG-"]')].filter(x=>{const tr=x.closest('tr');return !(tr&&tr.style.display==='none');}).map(x=>x.id.slice('b11-qtyG-'.length));
+  let ri=rows.indexOf(k),fi=B11_KEYS.indexOf(f);if(ri<0||fi<0)return;
+  const back=!!ev.shiftKey;let target='';
+  for(let n=0;n<B11_KEYS.length*rows.length;n++){fi+=back?-1:1;
+    if(fi>=B11_KEYS.length){fi=0;ri++;}if(fi<0){fi=B11_KEYS.length-1;ri--;}
+    if(ri<0||ri>=rows.length)break;
+    const id='b11-'+B11_KEYS[fi]+'-'+rows[ri];const e=document.getElementById(id);if(e&&!e.disabled){target=id;break;}}
+  if(!target){if(ev.key==='Enter')ev.preventDefault();return;}     // last box: Tab carries on normally
+  ev.preventDefault();
+  const l=v11BillLine(k);const was=l&&l._lanes;const now=l?[+l.qtyG>0,+l.qtyN>0].join(','):'';
+  if(l&&/^qty/.test(f)&&was!=null){delete l._lanes;if(was!==now){v11BillRedrawKeep(target);return;}}
+  const e=document.getElementById(target);if(e){e.focus();try{e.select();}catch(x){}}}
 function v11BillLineShip(k,sid){const l=v11BillLine(k);if(!l)return;l.shipmentId=sid;
   l.poRef=[...new Set(v11ShipAllocs(sid).filter(a=>a.canon===l.canon).map(a=>a.poNumber).filter(Boolean))].join(', ');v11BillModal();}
 function v11BillLineDrop(k){B11.lines=B11.lines.filter(l=>l.k!==k);v11BillModal();}
@@ -6806,7 +6847,7 @@ function posBrandOptions(){const s=new Set();PODOCS.filter(p=>!p.parentPoId).for
 function posControlsRender(){
   const el=document.getElementById('pos-controls');if(!el)return;const v=POS_VIEW;let h='';
   // [v7.4] value modules (fund/analytics/history) carry their own filters — hide the shared scope/status/search
-  const ownFilters=(v==='fund'||v==='allpos'||v==='analytics'||v==='history'||v==='goods'||v==='today'||v==='askdad'||v==='fucal'||v==='supterms'||v==='shipov'||v==='billov'||v==='fixlist');
+  const ownFilters=(v==='fund'||v==='allpos'||v==='analytics'||v==='history'||v==='prodcheck'||v==='goods'||v==='today'||v==='askdad'||v==='fucal'||v==='supterms'||v==='shipov'||v==='billov'||v==='fixlist');
   document.querySelectorAll('.pos-filterset').forEach(x=>{x.style.display=ownFilters?'none':'';});
   if(ownFilters){el.innerHTML='';return;}
   if(v==='po'||v==='product'||v==='timeline'||v==='kanban'){
@@ -8277,8 +8318,36 @@ async function fundPushSheet(){
 /* [v7.1] ordered rows for PDF/Excel using the FUND_ORDER hierarchy */
 function fundOrderedRows(){
   let rows=fundFilter(fundBuild());if(FUND_SEL.size)rows=rows.filter(r=>FUND_SEL.has(r.poId));
-  return fundSort(rows);
+  return fundSort(fundExpLines(rows));   // [V1.1.12 R103] the lines chosen for the download
 }
+/* ===================== [V1.1.12 R103] WHICH LINES GO INTO THE PREVIEW / PDF / EXCEL ===================== */
+const FUND_EXP_LINES=[['all','All lines','every line of the shown POs'],['open','Still to come','pending or on the way — hides lines fully received'],
+  ['pending','Not shipped yet','pending qty above 0 — hides lines with nothing pending'],['transit','On the way','only lines in transit']];
+let FUND_EXP=(()=>{const d={lines:'all',byprod:true};try{return Object.assign(d,JSON.parse(localStorage.getItem('vt_fund_exp')||'{}'));}catch(e){return d;}})();
+let FUND_EXP_N={lines:0,hidden:0,pos:0};
+function fundExpKeep(l){const m=FUND_EXP.lines;if(m==='pending')return +l.pending>0.0005;if(m==='transit')return +l.transit>0.0005;if(m==='open')return (+l.pending||0)+(+l.transit||0)>0.0005;return true;}
+function fundExpLines(rows){let all=0,kept=0,pos=0;
+  const out=rows.map(r=>{all+=r.lines.length;const lines=r.lines.filter(fundExpKeep);kept+=lines.length;if(!lines.length){pos++;return null;}
+    return lines.length===r.lines.length?r:Object.assign({},r,{lines,T:fundTot(lines)});}).filter(Boolean);
+  FUND_EXP_N={lines:kept,hidden:all-kept,pos};return out;}
+function fundExpLabel(){const o=FUND_EXP_LINES.find(x=>x[0]===FUND_EXP.lines);return o?o[1]:'All lines';}
+function fundExpSave(){try{localStorage.setItem('vt_fund_exp',JSON.stringify(FUND_EXP));}catch(e){}}
+function fundExpSet(k,v){FUND_EXP[k]=v;fundExpSave();fundPreview();}
+function fundPrevTog(kind,k){if(kind==='show')FUND_SHOW[k]=!FUND_SHOW[k];else if(kind==='amt')FUND_AMT[k]=!FUND_AMT[k];
+  else if(kind==='sup')FUND_SHOW_SUP=!FUND_SHOW_SUP;else if(kind==='rate')FUND_SHOW_RATE=!FUND_SHOW_RATE;else if(kind==='notes')FUND_NOTES=!FUND_NOTES;
+  try{posRender();}catch(e){}fundPreview();}
+function fundExpHTML(){const ops=fundIsOps();const b=(on,js,l,t)=>`<button class="${on?'active':''}" ${t?`title="${esc(t)}"`:''} onclick="${js}">${l}</button>`;
+  return `<div class="filters" style="align-items:flex-end;margin:0 0 6px;gap:12px">
+    <div class="f"><label>Lines to include</label><span class="lane-toggle wrap" id="fp-lines">${FUND_EXP_LINES.map(([k,l,t])=>b(FUND_EXP.lines===k,`fundExpSet('lines','${k}')`,l,t)).join('')}</span></div>
+    <div class="f"><label>Quantity columns</label><span class="lane-toggle wrap">${b(FUND_SHOW.po,"fundPrevTog('show','po')",'PO')}${b(FUND_SHOW.transit,"fundPrevTog('show','transit')",'Transit')}${b(FUND_SHOW.pending,"fundPrevTog('show','pending')",'Pending')}${b(FUND_SHOW.received,"fundPrevTog('show','received')",'Received')}</span></div>
+    ${ops?'':`<div class="f"><label>₹ columns</label><span class="lane-toggle wrap">${b(FUND_AMT.po,"fundPrevTog('amt','po')",'PO ₹')}${b(FUND_AMT.transit,"fundPrevTog('amt','transit')",'Transit ₹')}${b(FUND_AMT.pending,"fundPrevTog('amt','pending')",'Pending ₹')}${b(FUND_AMT.received,"fundPrevTog('amt','received')",'Received ₹')}</span></div>
+    <div class="f"><label>Also show</label><span class="lane-toggle wrap">${b(FUND_SHOW_SUP,"fundPrevTog('sup')",'Supplier')}${b(FUND_SHOW_RATE,"fundPrevTog('rate')",'Rate')}${b(FUND_NOTES,"fundPrevTog('notes')",'Notes column')}</span></div>`}
+    <div class="f"><label>Excel</label><span class="lane-toggle">${b(FUND_EXP.byprod,"fundExpSet('byprod',"+(!FUND_EXP.byprod)+")",FUND_EXP.byprod?'✓ By-product sheet':'+ By-product sheet','adds a sheet with one row per product, all POs added up')}</span></div></div>
+    <div class="small" style="margin-bottom:6px"><b>${FUND_EXP_N.lines}</b> line(s) in the download${FUND_EXP_N.hidden?` · <span style="color:var(--non)">${FUND_EXP_N.hidden} line(s) left out</span> (${esc(fundExpLabel().toLowerCase())})`:''}${FUND_EXP_N.pos?` · ${FUND_EXP_N.pos} PO(s) with nothing to show left out`:''}</div>`;}
+function fundByProduct(rows){const m=new Map();
+  rows.forEach(r=>r.lines.forEach(l=>{let o=m.get(l.code);if(!o){o={name:l.name,code:l.code,cat:l.cat||'',unit:l.unit||'nos',ord:0,transit:0,pending:0,rec:0,vPending:0,vTransit:0,pos:new Set()};m.set(l.code,o);}
+    o.ord+=+l.ord||0;o.transit+=+l.transit||0;o.pending+=+l.pending||0;o.rec+=+l.rec||0;o.vPending+=+l.vPending||0;o.vTransit+=+l.vTransit||0;o.pos.add(r.no+(FUND_SHOW_SUP?' ('+r.supplier+')':''));}));
+  return [...m.values()].sort((a,b)=>b.pending-a.pending||a.name.localeCompare(b.name));}
 function fundSetOrder(i,v){FUND_ORDER[i]=v;fundReorder();}
 // build the export column plan (respects qty + amount toggles); PDF uses short labels
 function fundExpCols(){return fundColumns().filter(c=>!c.amt||FUND_SHOW_RATE);}
@@ -8298,8 +8367,8 @@ function fundPreview(){
     const foot=`<tr style="border-top:2px solid var(--line-2);font-weight:700;background:var(--surface-2)"><td></td><td>Total</td><td></td>${FUND_SHOW_RATE?'<td></td>':''}${cols.map(c=>c.amt?`<td class="r num">${inr(r.T[c.vk])}</td>`:`<td class="r num" style="${c.key==='pending'?'color:var(--non)':''}">${NUM(r.T[c.qk])}</td>`).join('')}${FUND_NOTES?'<td></td>':''}</tr>`;
     return `<div style="margin-bottom:10px;border:1px solid var(--line-2);border-radius:6px;overflow:hidden">${head}
       <table class="pod-tbl"><thead><tr><th>#</th><th>Item</th><th>UOM</th>${FUND_SHOW_RATE?'<th class="r">Rate</th>':''}${cols.map(c=>`<th class="r">${esc(c.label)}</th>`).join('')}${FUND_NOTES?'<th style="min-width:120px">Notes</th>':''}</tr></thead><tbody>${rowsH}${foot}</tbody></table></div>`;}).join('');
-  document.getElementById('fp-order').innerHTML=fundOrderHTML();
-  document.getElementById('fp-body').innerHTML=
+  document.getElementById('fp-order').innerHTML=fundExpHTML()+'<div>'+fundOrderHTML()+'</div>';   // [V1.1.12 R103]
+  document.getElementById('fp-body').innerHTML=(rows.length?'':`<div class="empty">No lines match "${esc(fundExpLabel())}" — pick another option above.</div>`)+
     `<div class="card" style="margin-bottom:10px;display:flex;gap:16px;flex-wrap:wrap;font-weight:700">
       <div><div class="ovn" style="font-size:1.3rem;color:#B8893A"><b>${inr(G.vTransit)}</b></div><div class="ovl">Transit value</div></div>
       <div><div class="ovn" style="font-size:1.3rem;color:var(--fn-received)"><b>${inr(G.vRec)}</b></div><div class="ovl">Received value</div></div>
@@ -8321,7 +8390,7 @@ function fundExportPDF(){
     const rsRate=v=>'Rs '+(Math.round((+v||0)*100)/100).toLocaleString('en-IN');
     doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(31,107,122);doc.text('Vithya Traders — Fund Planning',12,14);doc.setTextColor(40);
     doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(110);
-    doc.text('Open POs · '+new Date().toLocaleDateString('en-GB')+' · ordered by '+(FUND_ORDER.filter(Boolean).join(' → ')||'—')+(FUND_DIR<0?' (desc)':' (asc)'),12,19.5);
+    doc.text('Open POs · '+new Date().toLocaleDateString('en-GB')+' · ordered by '+(FUND_ORDER.filter(Boolean).join(' → ')||'—')+(FUND_DIR<0?' (desc)':' (asc)')+(FUND_EXP.lines!=='all'?' · lines: '+fundExpLabel():''),12,19.5);
     // big, visible totals banner
     G.vRec=0;rows.forEach(r=>G.vRec+=r.T.vRec);
     if(FUND_SHOW_RATE){doc.setFillColor(31,107,122);doc.rect(12,24,PW-24,13,'F');}
@@ -8389,7 +8458,7 @@ function fundExportPDF(){
 function fundExport(){
   const rows=fundOrderedRows();const cols=fundExpCols();
   // sheet 1: grouped with per-PO header + footer rows (editable mirror of the PDF)
-  const g=[['Vithya Traders — Fund Planning'],['Ordered by',FUND_ORDER.filter(Boolean).join(' → ')],['Generated',new Date().toLocaleString('en-GB')],[]];
+  const g=[['Vithya Traders — Fund Planning'],['Ordered by',FUND_ORDER.filter(Boolean).join(' → ')],['Lines',fundExpLabel()],['Generated',new Date().toLocaleString('en-GB')],[]];
   const colLabels=cols.map(c=>c.label);
   let sn=0;
   rows.forEach(r=>{sn++;
@@ -8406,7 +8475,11 @@ function fundExport(){
   const flatHead=['PO Number','Status'].concat(FUND_SHOW_SUP?['Supplier']:[]).concat(['Item','Code','Category','UOM','PO Qty','Transit Qty','Received Qty','Pending Qty']).concat(FUND_SHOW_RATE?['Rate','PO Value','Transit Value','Received Value','Pending Value']:[]);
   const flat=[flatHead];
   rows.forEach(r=>r.lines.forEach(l=>flat.push([r.no,PODOC_LABEL[r.status]||r.status].concat(FUND_SHOW_SUP?[r.supplier]:[]).concat([l.name,l.code,l.cat,l.unit||'nos',l.ord,l.transit,l.rec,l.pending]).concat(FUND_SHOW_RATE?[l.rate,l.vPo,l.vTransit,l.vRec,l.vPending]:[]))));
-  dlXLSX([{name:'Fund (grouped)',aoa:g},{name:'Fund (full data)',aoa:flat}],'VT_Fund_Planning.xlsx');
+  const sheets=[{name:'Fund (grouped)',aoa:g},{name:'Fund (full data)',aoa:flat}];
+  if(FUND_EXP.byprod){const bp=[['Item','Code','Category','UOM','PO Qty','Transit Qty','Received Qty','Pending Qty'].concat(FUND_SHOW_RATE?['Transit Value','Pending Value']:[]).concat(['POs'])];   // [V1.1.12 R103]
+    fundByProduct(rows).forEach(o=>bp.push([o.name,o.code,o.cat,o.unit,r3(o.ord),r3(o.transit),r3(o.rec),r3(o.pending)].concat(FUND_SHOW_RATE?[r3(o.vTransit),r3(o.vPending)]:[]).concat([[...o.pos].join(', ')])));
+    sheets.push({name:'By product',aoa:bp});}
+  dlXLSX(sheets,'VT_Fund_Planning.xlsx');
   changeLog('fund','Downloaded fund Excel ('+rows.length+' POs)');
   toast('Fund Excel downloaded.');
 }
@@ -9848,6 +9921,7 @@ function posRender(){
   if(POS_VIEW==='brief'){document.getElementById('pos-count').textContent='';
     if(!PODOCS.length){el.innerHTML=posEmptyCard();return;}el.innerHTML=posBrief();return;}
   if(POS_VIEW==='history'){if(VT_MODE==='ops'){POS_VIEW='dash';}else{el.innerHTML=posHistory();return;}}
+  if(POS_VIEW==='prodcheck'){if(VT_MODE==='ops'){POS_VIEW='dash';}else{document.getElementById('pos-count').textContent='';el.innerHTML=posProdCheck();return;}}   // [V1.1.12 R106]
   if(POS_VIEW==='analytics'){if(VT_MODE!=='mgmt'){POS_VIEW='dash';}else{document.getElementById('pos-count').textContent='';el.innerHTML=posAnalytics();return;}}
   if(POS_VIEW==='fund'){if(VT_MODE!=='mgmt'&&VT_MODE!=='followup'){POS_VIEW='dash';}else{fundCtx('fund');document.getElementById('pos-count').textContent='';el.innerHTML=posFund();return;}}
   if(POS_VIEW==='allpos'){fundCtx('allpos');document.getElementById('pos-count').textContent='';el.innerHTML=posFund();return;}   // [V1.1.7]
@@ -9919,7 +9993,7 @@ function posRender(){
           return `<div style="display:flex;align-items:center;gap:12px;padding:6px 0"><a class="linky mono small" style="width:120px;flex-shrink:0;font-weight:700" onclick="poDetailOpen('${esc(pid)}')">${esc(pp.realNo||pp.poId)}</a><div style="flex:1;min-width:200px">${funnelBar(pf,{sm:true})}</div><button class="btn ghost sm" onclick="poDetailOpen('${esc(pid)}')">⋯</button></div>`;}).join('')+`</div>`;}
         const meta=POS_COMPACT?'':prodMetaHTML(r);
         return `<div style="border-top:1px solid var(--line-2)"><div style="display:flex;align-items:center;gap:14px;padding:${POS_COMPACT?'6px':'11px'} 0">
-          <div style="width:190px;flex-shrink:0">${nameCell}<div class="small mono muted">${esc(r.canon)} · ${[...r.pos].length} PO(s)</div></div>
+          <div style="width:190px;flex-shrink:0">${nameCell}<div class="small mono muted">${esc(r.canon)} · ${[...r.pos].length} PO(s)${prodCheckChip(r.canon)}</div></div>
           <div style="flex:1;min-width:200px">${funnelBar(f,{total:true,sm:POS_COMPACT})}${meta}</div>
           <div class="nowrap" style="flex-shrink:0">${act}</div></div>${sub}</div>`;}).join('')}</div>`;
     return;
@@ -10399,6 +10473,7 @@ function v11BillClosedOnly(b){if(!b)return false;const M=vtClosedMemo();if(M.b.h
   const r=sids.length>0&&sids.every(id=>{const s=v11ShipById(id);return !!s&&v11ShipClosedOnly(s);});
   M.b.set(b.billId,r);return r;}
 function v11BillTrack(b){return !!b&&!v11BillClosedOnly(b);}
+function v11BillClosedPos(b){const out=new Set();[...new Set(v11BillLinesOf(b.billId).map(l=>l.shipmentId).filter(Boolean))].forEach(sid=>v11ShipPos(sid).forEach(po=>{if(v11PoClosed(po))out.add(v11PoLabel(po));}));return [...out];}   // [V1.1.12 R104]
 const VT_CLOSED_CHIP='<span class="chip lite" style="font-size:.56rem" title="every PO on it is closed — it no longer shows in Today, Track or the overviews">PO closed</span>';
 
 /* ---------- R97 · same product under an old code ---------- */
@@ -10477,7 +10552,7 @@ function poCloseCheck(p0){const p=fuTop(p0)||p0;const ids=poFamilyIds(p);const n
 
 /* ---------- entry points ---------- */
 function closeCan(){if(typeof VT_VIEW!=='undefined'&&VT_VIEW){try{vtViewMsg();}catch(e){}return false;}
-  if(!navOK('buyer')){toast('Closing a PO is for the Purchase team and Management.');return false;}return true;}
+  return true;}   // [V1.1.12 R98] owner 27 Nov: Operations, Purchase team and Management may close (View only may not)
 // every "✓ Close" button: a PO with everything done closes after one OK; anything else opens the Close window
 function poClose(id){if(!closeCan())return;const p0=podocFind(id);if(!p0)return;const c=poCloseCheck(p0);if(c.p.closed){toast(c.no+' is already closed.');return;}
   if(c.result==='complete'&&!c.blockers.length){
@@ -10581,7 +10656,7 @@ async function closeBackToReq(lines,why,snaps){
 
 /* ---------- reopen (Management) ---------- */
 function poReopen(id){if(typeof VT_VIEW!=='undefined'&&VT_VIEW){try{vtViewMsg();}catch(e){}return;}
-  if(!navOK('mgmt')){toast('Only Management can reopen a closed PO.');return;}
+  if(!navOK('buyer')){toast('Only the Purchase team or Management can reopen a closed PO.');return;}   // [V1.1.12 R98] owner 27 Nov
   const p0=podocFind(id);if(!p0)return;const p=fuTop(p0)||p0;if(!p.closed){toast(fuNo(p)+' is not closed.');return;}
   const why=window.prompt('Reopen '+fuNo(p)+' back into live tracking?\n\nWhy? (kept in its history)','');if(why===null)return;
   if(!String(why).trim()){toast('A reason is needed to reopen.');return;}
@@ -10642,6 +10717,62 @@ function noteKindLine(n){if(n.kind==='call')return (FU_OUT[n.outcome]||['📞'])
   if(n.kind==='close')return closeChip(n.result)+' '+esc([n.reason,n.note,n.link&&('covered by '+n.link)].filter(Boolean).join(' · ')||'closed');
   if(n.kind==='reopen')return '↺ reopened — '+esc(n.text||'');if(n.kind==='covers')return '🔁 '+esc(n.po||'')+' closed — this PO delivered';
   if(n.kind==='covok')return '🔁 keep both — '+esc(n.c||'');return '🧾 '+esc(n.text||'');}
+
+/* ===================== [V1.1.12 R106] PRODUCT DATA — SUPABASE (VASY) FIRST, MASTER SHEET BESIDE IT =====================
+   The Products tab is built every night from Supabase (products 1.3): names, codes, MRP, selling, GST %, HSN, unit, stock
+   and the cost from the LAST Vasy purchase bill. The master sheet is kept only to compare — its name / MRP / cost sit
+   beside the Vasy values and the sync lists every difference ("Check"). This screen shows them. */
+var PROD_SYNC={};   // var: applyLiveData may run before this line is reached
+let PCK={flag:'',q:'',src:'',lim:300};
+const PCK_WARN=['not in Vasy','name differs','MRP w differs','MRP wo differs','cost w differs','cost wo differs','no MRP in Vasy','inactive in Vasy'];
+function prodFlagsOf(p){return String((p&&p.check)||'').split(/\s*;\s*/).filter(Boolean);}
+function prodCheckChip(canon){const p=(typeof PRODUCTS!=='undefined')&&PRODUCTS.get(v11Canon(canon));const f=prodFlagsOf(p).filter(x=>PCK_WARN.includes(x));if(!f.length)return '';
+  return ` <span class="chip" style="font-size:.52rem;padding:0 5px;background:#B8893A;color:#fff;border-color:transparent;cursor:help" title="Vasy and the master sheet differ: ${esc(f.join(', '))} — Analyse › Product data check">⚠ ${f.length}</span>`;}
+function pckSet(k,v){PCK[k]=v;if(k!=='lim')PCK.lim=300;if(k==='q'){const el=document.getElementById('pck-body');if(el){el.innerHTML=pckBodyHTML();return;}}posRender();}
+function pckRows(){const toks=PCK.q?sTokens(PCK.q):null;const out=[];
+  PRODUCTS.forEach((p,c)=>{const f=prodFlagsOf(p);
+    if(PCK.flag==='__any'&&!f.some(x=>PCK_WARN.includes(x)))return;
+    if(PCK.flag&&PCK.flag!=='__any'&&!f.includes(PCK.flag))return;
+    if(PCK.src&&String(p.src||'')!==PCK.src)return;
+    if(toks){const t=c+' '+(p.name||'')+' '+(p.mName||'')+' '+(p.gstCode||'')+' '+(p.nonCode||'');const cc=sCompact(t);if(!sMatch(cc,sRev(cc),toks,sWords(t)))return;}
+    out.push({c,p,f});});
+  return out.sort((a,b)=>b.f.filter(x=>PCK_WARN.includes(x)).length-a.f.filter(x=>PCK_WARN.includes(x)).length||String(a.p.name).localeCompare(String(b.p.name)));}
+function pckBodyHTML(){const R=pckRows();const two=(v,m,money,pct)=>{const f=x=>(x===''||x==null||!(+x>0))?'·':(money?INR2(+x):NUM(+x));const d=(+v>0&&+m>0&&Math.abs(v-m)/m>(pct||0.01));
+    return `${f(v)}${+m>0?`<div class="small ${d?'':'muted'}" style="${d?'color:var(--non);font-weight:700':''}">master ${f(m)}</div>`:''}`;};
+  const rows=R.slice(0,PCK.lim).map(({c,p,f})=>`<tr><td class="small"><b>${esc(p.name||'')}</b>${p.mName&&prodNormName(p.mName)!==prodNormName(p.name)?`<div class="small" style="color:var(--non)">master: ${esc(p.mName)}</div>`:''}<div class="mono small muted">${esc(c)}${p.gstCode&&p.gstCode!==c?' · w '+esc(p.gstCode):''}${p.nonCode?' · wo '+esc(p.nonCode):''}</div></td>
+      <td class="r num">${two(p.gstMrp,p.mMrpG,true)}</td><td class="r num">${two(p.nonMrp,p.mMrpN,true)}</td>
+      <td class="r num">${two(p.gstPrice,p.mCostG,true,0.05)}${p.costSrc?`<div class="small muted">${esc(p.costSrc)}</div>`:''}</td><td class="r num">${two(p.nonPrice,p.mCostN,true,0.05)}</td>
+      <td class="r num">${p.stockW===''||p.stockW==null?'·':NUM(p.stockW)} / ${p.stockWo===''||p.stockWo==null?'·':NUM(p.stockWo)}</td>
+      <td class="small mono">${esc(d8show(p.lastBuy)||'·')}</td><td class="small mono">${esc(p.hsn||'·')}</td>
+      <td class="small">${f.length?f.map(x=>`<span class="chip" style="font-size:.55rem;margin:1px;${PCK_WARN.includes(x)?'background:#B8893A;color:#fff;border-color:transparent':''}">${esc(x)}</span>`).join(''):'<span style="color:var(--ok)">✓ same</span>'}</td></tr>`).join('');
+  return `<div class="small muted" style="margin:6px 0">${R.length} product(s)${R.length>PCK.lim?` · showing ${PCK.lim} — <a class="linky" onclick="pckSet('lim',${PCK.lim+500})">show more</a> or download Excel for all`:''}</div>
+    <div style="overflow:auto;max-height:62vh"><table class="sp-tbl"><thead><tr><th>Product (Vasy name)</th><th class="r">MRP w</th><th class="r">MRP wo</th><th class="r">Cost w</th><th class="r">Cost wo</th><th class="r">Stock w / wo</th><th>Last bought</th><th>HSN</th><th>Check</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="9" class="small muted">Nothing matches.</td></tr>'}</tbody></table></div>`;}
+function posProdCheck(){
+  if(!PRODUCTS.size)return `<div class="card"><div class="empty">No products loaded — connect the live sheet first.</div></div>`;
+  const all=[...PRODUCTS.values()];const by=k=>all.filter(p=>String(p.src||'')===k).length;
+  const fc={};all.forEach(p=>prodFlagsOf(p).forEach(f=>fc[f]=(fc[f]||0)+1));
+  const anyW=all.filter(p=>prodFlagsOf(p).some(x=>PCK_WARN.includes(x))).length;
+  const hasNew=all.some(p=>'check' in p&&(p.src||p.hsn||p.check||p.lastBuy||p.stockW!==''));
+  const at=PROD_SYNC&&PROD_SYNC.at?new Date(PROD_SYNC.at):null,age=at&&!isNaN(at)?Math.floor((Date.now()-at.getTime())/86400000):null;
+  const sbOK=by('Supabase')+by('Supabase+Master')>0;
+  const warn=!sbOK?`<div class="small" style="color:var(--non);margin-top:6px"><b>⚠ The products are NOT coming from Supabase</b> — the sheet's product sync is using the master sheet only. Deploy products 1.3 (it uses Supabase by default) and run <b>syncProducts</b> once.</div>`
+    :!hasNew?`<div class="small" style="color:#9A6212;margin-top:6px">⚠ The sheet still has the old product sync (no stock / cost / comparison yet) — deploy products 1.3 and run <b>syncProducts</b> once.</div>`
+    :(age!=null&&age>2?`<div class="small" style="color:var(--non);margin-top:6px">⚠ Products were last synced ${age} days ago — the nightly sync is not running. Run <b>v11ProductSyncAt5am</b> once in the Apps Script.</div>`:'');
+  const tile=(k,l,n,col)=>`<button class="${PCK.flag===k?'on':''}" onclick="pckSet('flag','${k}')" ${col?`style="${PCK.flag===k?'':'border-color:'+col}"`:''}>${esc(l)}<span class="n">${n}</span></button>`;
+  return `<div class="card" style="margin-bottom:10px">
+      <div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><b>Product data</b>
+        <span class="small muted">${NUM(all.length)} products · <b>${NUM(by('Supabase+Master'))}</b> in Vasy and master · <b>${NUM(by('Supabase'))}</b> only in Vasy · <b>${NUM(by('Master'))}</b> only in the master sheet</span>
+        <span style="flex:1"></span><span class="small muted">${at&&!isNaN(at)?'last sync '+esc(vtTs(at)):''}${PROD_SYNC&&PROD_SYNC.source?' · '+esc(PROD_SYNC.source):''}</span>
+        <button class="btn ghost sm" onclick="pckExcel()">⬇ Excel</button></div>
+      <div class="small muted" style="margin-top:4px">Vasy (Supabase) is the truth: name, MRP, selling, GST %, HSN, stock, and cost = the last Vasy purchase bill. The master sheet is shown beside it only to spot differences.</div>${warn}
+      <div class="qv" style="margin:8px 0 0">${tile('','All',all.length)}${tile('__any','⚠ Any difference',anyW,'#B8893A')}${PCK_WARN.concat(['not in master']).filter(k=>fc[k]).map(k=>tile(k,k,fc[k],PCK_WARN.includes(k)?'#B8893A':'')).join('')}</div>
+      <div class="filters" style="align-items:flex-end;margin-top:8px"><div class="f"><label>Search</label><input class="po-in" style="width:260px" placeholder="name / code / size (e.g. 30*40)" value="${esc(PCK.q)}" oninput="pckSet('q',this.value)"></div>
+        <div class="f"><label>Source</label><select class="po-in" onchange="pckSet('src',this.value)">${[['','All'],['Supabase+Master','Vasy + master'],['Supabase','Only in Vasy'],['Master','Only in master']].map(o=>`<option value="${o[0]}"${PCK.src===o[0]?' selected':''}>${o[1]}</option>`).join('')}</select></div></div></div>
+    <div class="card" id="pck-body">${pckBodyHTML()}</div>`;}
+function pckExcel(){const R=pckRows();const head=['Code','Name (Vasy)','Name (master)','w code','wo code','MRP w (Vasy)','MRP w (master)','MRP wo (Vasy)','MRP wo (master)','Selling w','Selling wo','Cost w','Cost wo','Cost source','Cost w (master)','Cost wo (master)','Stock w','Stock wo','Last bought','HSN','GST %','Unit','Brand','Category','Source','Check'];
+  const aoa=[head].concat(R.map(({c,p,f})=>[c,p.name,p.mName,p.gstCode,p.nonCode,p.gstMrp||'',p.mMrpG,p.nonMrp||'',p.mMrpN,p.gstSp||'',p.nonSp||'',p.gstPrice||'',p.nonPrice||'',p.costSrc,p.mCostG,p.mCostN,p.stockW,p.stockWo,p.lastBuy,p.hsn,p.gstPct==null?'':p.gstPct,p.unit||'',p.brand||'',p.cat||'',p.src,f.join('; ')]));
+  dlXLSX([{name:'Product data check',aoa}],'VT_Product_Data_Check.xlsx');toast(R.length+' product(s) downloaded.');}
 
 /* ===================== [V1.1.9c R92–R94] CONNECTION FROM ANY SCREEN · ONE SAVE AT A TIME · AUTOMATIC RETRY =====================
    • The live-sheet connection opens in a window over the current screen (header pill, ⚙ Settings, or the "not saved" dialog).
@@ -10788,7 +10919,7 @@ function v11ShipViewRows(sid){const m=new Map();
   v11ShipAllocs(sid).forEach(a=>{let r=m.get(a.canon);if(!r){r={canon:a.canon,code:a.code||a.canon,name:a.name||'',uom:a.uom||'',qty:0,ret:0,parts:[]};m.set(a.canon,r);}
     r.qty+=+a.qty||0;r.ret+=+a.ret||0;r.parts.push(a);if(!r.uom&&a.uom)r.uom=a.uom;});
   return [...m.values()];}
-function v11SvPart(a){const q=NUM(+a.qty||0);return a.type==='PO'?`${esc(v11PoLabel(a.poNumber))} <b>${q}</b>`:a.type==='EXCESS'?`<span style="color:var(--fn-excess)">excess <b>${q}</b> → ${esc(v11PoLabel(a.poNumber))}</span>`:`<span style="color:var(--non)">off-PO <b>${q}</b></span>`;}
+function v11SvPart(a){const q=NUM(+a.qty||0),cl=a.poNumber&&v11PoClosed(a.poNumber)?VT_PO_CLOSED_MINI:'';return a.type==='PO'?`${esc(v11PoLabel(a.poNumber))}${cl} <b>${q}</b>`:a.type==='EXCESS'?`<span style="color:var(--fn-excess)">excess <b>${q}</b> → ${esc(v11PoLabel(a.poNumber))}</span>${cl}`:`<span style="color:var(--non)">off-PO <b>${q}</b></span>`;}
 function v11SvTog(c){S11V.open.has(c)?S11V.open.delete(c):S11V.open.add(c);v11ShipViewPaint();}
 function v11SvAll(on){S11V.open=new Set(on?v11ShipViewRows(S11V.sid).map(r=>r.canon):[]);v11ShipViewPaint();}
 function v11SvFind(v){S11V.q=v;const q=String(v||'').trim().toLowerCase();let n=0;
@@ -11669,12 +11800,13 @@ const NAV_G=[
     {k:'product',label:'By product',s:'pos',v:'product'},{k:'goods',label:'Goods check',s:'pos',v:'goods'},{k:'fix',label:'🧹 Fix list',s:'pos',v:'fixlist'}]},
   {g:'analyse',label:'📊 Analyse',need:'buyer',items:[{k:'fund',label:'Fund planning',s:'pos',v:'fund',need:'buyer'},{k:'history',label:'PO History (closed)',s:'pos',v:'history',need:'buyer'},
     {k:'analytics',label:'PO analytics',s:'pos',v:'analytics',need:'mgmt'},{k:'dashboard',label:'Register · Dashboard',s:'dashboard',need:'intel'},
-    {k:'search',label:'Register · Search',s:'search',need:'intel'},{k:'fulldata',label:'Register · Full data',s:'fulldata',need:'intel'},{k:'supterms',label:'Lead time & MOQ',s:'pos',v:'supterms',need:'buyer'}]}];   // [V1.1.8 R66] MOQ/EOQ Levels removed from the menu
+    {k:'search',label:'Register · Search',s:'search',need:'intel'},{k:'fulldata',label:'Register · Full data',s:'fulldata',need:'intel'},{k:'supterms',label:'Lead time & MOQ',s:'pos',v:'supterms',need:'buyer'},
+    {k:'prodcheck',label:'Product data check',s:'pos',v:'prodcheck',need:'buyer'}]}];   // [V1.1.12 R106]   // [V1.1.8 R66] MOQ/EOQ Levels removed from the menu
 let NAV_CUR={g:'',k:''}, NAV_BUSY=false;
 function navItem(g,k){const G=NAV_G.find(x=>x.g===g);return G&&G.items.find(i=>i.k===k);}
 function navTitle(){const G=NAV_G.find(x=>x.g===NAV_CUR.g),it=navItem(NAV_CUR.g,NAV_CUR.k);if(!G||!it)return;
   const h=document.querySelector('#scr-pos h2.sect');if(h&&it.s==='pos'){
-    const sub={fixlist:'missing dates, numbers and prices — fix them before they slow the work down',dash:'POs at a glance — click a tile for the list',shipov:'shipments at a glance — click a tile for the list',billov:'bills at a glance — click a tile for the list',today:'everything waiting, in workflow order',askdad:'for the daily meeting — what to ask each supplier today · tick several to answer together',fucal:'next follow-ups, to-dos, promised dates and arrivals, day by day',supterms:'lead time and MOQ for each product × supplier',allpos:'open POs — send, chase, ship, close · closed POs are in Analyse › PO History',fund:'value of open POs — finance & purchase planning',history:'closed POs',analytics:'purchase analytics',goods:'what is still coming — no supplier, no rate'}[it.v]||'open POs only';
+    const sub={prodcheck:'every product from Supabase (Vasy), with the master sheet beside it — differences flagged',fixlist:'missing dates, numbers and prices — fix them before they slow the work down',dash:'POs at a glance — click a tile for the list',shipov:'shipments at a glance — click a tile for the list',billov:'bills at a glance — click a tile for the list',today:'everything waiting, in workflow order',askdad:'for the daily meeting — what to ask each supplier today · tick several to answer together',fucal:'next follow-ups, to-dos, promised dates and arrivals, day by day',supterms:'lead time and MOQ for each product × supplier',allpos:'open POs — send, chase, ship, close · closed POs are in Analyse › PO History',fund:'value of open POs — finance & purchase planning',history:'closed POs',analytics:'purchase analytics',goods:'what is still coming — no supplier, no rate'}[it.v]||'open POs only';
     h.innerHTML=((G.g==='pos'||G.g==='today')?'':G.label.replace(/^\S+\s/,'')+' · ')+it.label+` <span class="sub">${sub}</span>`;}
   const hs=document.querySelector('#scr-ships h2.sect');if(hs&&it.s==='ships')hs.innerHTML=it.sv==='bills'
     ?'Bills <span class="sub">prepare before or after the goods arrive · Vasy MI and bill numbers · locked once a Vasy number is recorded</span>'

@@ -43,6 +43,9 @@
  *    is now apiRegisterSb_ and api=register routes by its parameters (offset → Supabase; meta/from/sinceId → Sheet).
  *  - every V1.1 write route returns the fresh V1.1 data (v11) in the same reply — one round trip per save.
  *
+ * [server 2.10 · V1.1.12] (2026-11) — additive only: the data reply carries productSync {at, count, source}
+ *   (R106); products 1.3 (ProductsApi + Code.js) adds stock, HSN, Vasy last purchase cost and master comparison.
+ *
  * [server 2.9 · V1.1.11] (2026-10) — additive only:
  *  - route requestAdd → apiRequestAdd_: adds new Pending lines to "PO Requests" (own PR number, same numbering as the request
  *    form) — used when a PO is closed short and the owner ticks "put the balance back on Requests". Audit Log: REQUEST_ADD.
@@ -237,6 +240,7 @@ function apiData_(){
   }
   return { ok:true, version:APP_VERSION, time:new Date(),
     products:getProducts(), statuses:getStatuses(),
+    productSync:(typeof readProductSyncInfo_==='function'?readProductSyncInfo_():{}),   // [2.10 R106]
     requests:requests, tracking:tracking, receipts:receipts, closedLineIds:closedIds,
     poMeta:readMeta_(), security:getSecurity_(), suppliers:readSuppliers_(), lots:readLots_(), lotLines:readLotLines_(),
     shipments:(typeof shpReadShipments_==='function'?shpReadShipments_():[]),     // [V1.1-01]

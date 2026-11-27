@@ -5,7 +5,7 @@ const html=fs.readFileSync(process.argv[2]||'VT_Purchase_Intelligence_V1_1.html'
 const vc=new VirtualConsole();const errs=[];vc.on('jsdomError',e=>errs.push(String(e.message||e)));
 const dom=new JSDOM(html,{runScripts:'dangerously',virtualConsole:vc,url:'https://x.test/',beforeParse(w){w.__al=[];w.alert=m=>w.__al.push(String(m));w.__cf=true;w.confirm=()=>w.__cf;w.__pr='';w.prompt=()=>w.__pr;}});
 const w=dom.window;setTimeout(async()=>{const ev=c=>w.eval(c);const out=[];const ok=(n,v)=>{out.push([n,!!v]);console.log((v?'PASS ':'FAIL ')+n);};const wait=ms=>new Promise(r=>setTimeout(r,ms));
- const MODE_CLOSE=process.env.T45_OPS_CLOSES==='1';   // V1.1.12: Operations may close, Purchase team may reopen
+ const MODE_CLOSE=process.env.T45_OPS_CLOSES==='1'||/owner 27 Nov: Operations, Purchase team and Management may close/.test(html);   // V1.1.12 (R98 update): Operations may close
  ev(`liveSync=async()=>{};document.getElementById('btn-ops').click();
   window.__posts=[];VT_LIVE.url='https://x.test/exec';VT_LIVE.token='t';
   vtApiPost=async b=>{__posts.push(JSON.parse(JSON.stringify(b)));if(b.api==='requestAdd')return {ok:true,po:'PR-20261014-009',lineCount:b.lines.length};return {ok:true};};

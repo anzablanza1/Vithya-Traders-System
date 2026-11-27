@@ -40,7 +40,10 @@ var REQ_HEADERS = ['Line ID', 'PO Request No', 'Date & Time', 'User Name', 'Requ
   'New Product', 'Product Code', 'Product Name', 'Quantity', 'Line Comment', 'Submission Comment', 'Status'];
 var PROD_HEADERS = ['Canonical Code', 'Product Name', 'Brand', 'Category', 'Subcategory',
   'GST Code', 'GST Price', 'NonGST Code', 'NonGST Price', 'GST MRP', 'NonGST MRP',   // VT-015
-  'GST Selling', 'NonGST Selling', 'Unit', 'GST %', 'Source'];                          // [V1.1.2 R34] MRP + Selling are GST-INCLUSIVE; Price = cost, excl GST
+  'GST Selling', 'NonGST Selling', 'Unit', 'GST %', 'Source',                          // [V1.1.2 R34] MRP + Selling are GST-INCLUSIVE; Price = cost, excl GST
+  // [V1.1.12 R106 · products 1.3] appended — older readers keep working on the first 16 columns
+  'HSN', 'Stock w', 'Stock wo', 'Last Purchase', 'Master Name', 'Master MRP w', 'Master MRP wo',
+  'Master Cost w', 'Master Cost wo', 'Check', 'Vasy Updated', 'Cost Source'];
 
 var DEFAULT_STATUSES = ['Pending', 'Product Received', 'PO Created', 'Delete Requested'];
 
@@ -116,8 +119,9 @@ function onOpen() {
 // not installed, or Supabase cannot be reached, the old master-only sync runs exactly as before.
 // Switch: Script Property V11_PRODUCTS_SB = on  (off / missing = old master-only sync, exactly as before).
 function syncProducts() {
-  var on = false;
-  try { on = String(PropertiesService.getScriptProperties().getProperty('V11_PRODUCTS_SB') || '').toLowerCase() === 'on'; } catch (e) {}
+  // [V1.1.12 R106] Supabase is now the DEFAULT. Only V11_PRODUCTS_SB = off forces the old master-only sync.
+  var on = true;
+  try { on = String(PropertiesService.getScriptProperties().getProperty('V11_PRODUCTS_SB') || '').toLowerCase() !== 'off'; } catch (e) {}
   if (on && typeof syncProductsV11_ === 'function') return syncProductsV11_();
   return syncProductsMasterOnly_();
 }
@@ -174,11 +178,15 @@ function syncProductsMasterOnly_() {
   for (var canonKey in byCanon) {
     if (!byCanon.hasOwnProperty(canonKey)) continue;
     var rec = byCanon[canonKey];
-    out.push([canonKey, rec.name, rec.brand, rec.cat, rec.subcat, rec.gstCode, rec.gstPrice, rec.nonCode, rec.nonPrice, rec.gstMrp, rec.nonMrp,   // VT-015
-      '', '', '', '', 'Master']);                                                          // [V1.1.2]
+    var row = [canonKey, rec.name, rec.brand, rec.cat, rec.subcat, rec.gstCode, rec.gstPrice, rec.nonCode, rec.nonPrice, rec.gstMrp, rec.nonMrp,   // VT-015
+      '', '', '', '', 'Master'];                                                           // [V1.1.2]
+    while (row.length < PROD_HEADERS.length) row.push('');                               // [R106] wider tab
+    out.push(row);
   }
 
   var dest = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TABS.PROD);
+  if (dest.getMaxColumns() < PROD_HEADERS.length) dest.insertColumnsAfter(dest.getMaxColumns(), PROD_HEADERS.length - dest.getMaxColumns());   // [R106]
+  dest.getRange(1, 1, 1, PROD_HEADERS.length).setValues([PROD_HEADERS]);
   if (dest.getLastRow() > 1) dest.getRange(2, 1, dest.getLastRow() - 1, PROD_HEADERS.length).clearContent();
   if (out.length) dest.getRange(2, 1, out.length, PROD_HEADERS.length).setValues(out);
 
@@ -204,6 +212,15 @@ function syncFromForm() {
 
 
 function prodNum_(v) { return (v === '' || v == null || isNaN(Number(v))) ? '' : Number(v); }
+function prodDate_(v) { if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd'); return String(v == null ? '' : v).slice(0, 10); }   // [R106]
+// [V1.1.12 R106] what the dashboard shows about the product sync (Settings rows written by the sync)
+function readProductSyncInfo_() {
+  try { var st = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TABS.SET); if (!st) return {};
+    var v = st.getRange(4, 1, 4, 2).getValues();
+    var at = v[0][1];
+    return { at: (at instanceof Date) ? at.toISOString() : String(at || ''), count: v[1][1], source: String(v[3][1] || '') };
+  } catch (e) { return {}; }
+}
 function getProducts() {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TABS.PROD);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -226,7 +243,17 @@ function getProducts() {
       nonMrp: (nonMrp === '' || nonMrp == null) ? '' : Number(nonMrp),                    // VT-015
       gstSp: prodNum_(vals[i][11]), nonSp: prodNum_(vals[i][12]),                                 // [V1.1.2 R34] selling, incl GST
       unit: String(vals[i][13] == null ? '' : vals[i][13]).trim(), gstPct: prodNum_(vals[i][14]),
-      source: String(vals[i][15] == null ? '' : vals[i][15]).trim()
+      source: String(vals[i][15] == null ? '' : vals[i][15]).trim(),
+      // [V1.1.12 R106 · products 1.3] (blank on a tab written by an older sync)
+      hsn: nc > 16 ? String(vals[i][16] == null ? '' : vals[i][16]).trim() : '',
+      stockW: nc > 17 ? prodNum_(vals[i][17]) : '', stockWo: nc > 18 ? prodNum_(vals[i][18]) : '',
+      lastBuy: nc > 19 ? prodDate_(vals[i][19]) : '',
+      mName: nc > 20 ? String(vals[i][20] == null ? '' : vals[i][20]).trim() : '',
+      mMrpG: nc > 21 ? prodNum_(vals[i][21]) : '', mMrpN: nc > 22 ? prodNum_(vals[i][22]) : '',
+      mCostG: nc > 23 ? prodNum_(vals[i][23]) : '', mCostN: nc > 24 ? prodNum_(vals[i][24]) : '',
+      check: nc > 25 ? String(vals[i][25] == null ? '' : vals[i][25]).trim() : '',
+      vasyUpd: nc > 26 ? prodDate_(vals[i][26]) : '',
+      costSrc: nc > 27 ? String(vals[i][27] == null ? '' : vals[i][27]).trim() : ''
     });
   }
   return out;

@@ -76,3 +76,11 @@ A Line ID · B Bill ID · C Shipment ID · D Canonical Code · E Item Code · F 
 - Route **`history`** `{entity:'Shipment'|'Bill'|'PO', id}` → `{ok, id, history:[{at, user, action, field, oldV, newV, note}]}` from the **Audit Log**, newest first (max 200).
 - **Audit Log** note on `SHIPMENT_UPSERT` / `BILL_UPSERT` edits: `"<n> allocation(s) · changed: LR "" → "LR77"; 111 on PO-A qty 10 → 12; added …; removed … · reason: …"`. Old = `updated` on edits, blank on create.
 - Browser storage (per PC): `vt_ops_ok` (this PC unlocked Operations), `vt_ask_disc` (suppliers discussed today).
+
+## V1.1.12 — Products tab (products 1.3, R106)
+
+Columns A–P unchanged in position. Appended: Q HSN · R Stock w · S Stock wo · T Last Purchase (yyyy-mm-dd, latest Vasy purchase bill) · U Master Name · V Master MRP w · W Master MRP wo · X Master Cost w · Y Master Cost wo · Z Check (differences, "; " separated) · AA Vasy Updated · AB Cost Source ("Vasy bill" / "Master" / blank).
+- G GST Price / I NonGST Price = cost excl GST from the **last Vasy purchase bill** (Supabase `purchase_bill_data`, rate after discounts) for the w / wo code; the master cost only when Vasy has no bill.
+- Check values: not in Vasy · not in master · name differs · MRP w differs (>1%) · MRP wo differs · cost w differs (>5%) · cost wo differs · no MRP in Vasy · inactive in Vasy.
+- `syncProducts` uses Supabase unless Script Property `V11_PRODUCTS_SB` = off. Optional tables `stock_live` and `purchase_bill_data` can be refused without stopping the sync (the report says so).
+- Data reply (`api=data`) carries `productSync` {at, count, source} from Settings rows 4, 5, 7.
