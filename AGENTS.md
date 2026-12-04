@@ -6,6 +6,7 @@ Branch: `purchase-v1.1-transition`.
 
 For V1.1 live-maintenance work, read first:
 1. `purchase-intelligence-v1.1/docs/START_HERE_V1_1.md` (LIVE IDs, file map, owner working rules, how to test)
+   then `purchase-intelligence-v1.1/docs/NEXT_STEPS_V1_1.md` (exact status, decisions needed, owner and build-side to-do lists)
 2. `purchase-intelligence-v1.1/docs/PROJECT_STATE.md`
 3. `purchase-intelligence-v1.1/docs/OWNER_REQUEST_REGISTER_V1_1.md` (R-numbers the owner uses)
 4. `purchase-intelligence-v1.1/docs/CHANGE_REGISTER_V1_1.md`

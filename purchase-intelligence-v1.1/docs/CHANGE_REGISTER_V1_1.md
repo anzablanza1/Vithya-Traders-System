@@ -423,7 +423,7 @@ No production change is complete until this log is updated.
 
 ---
 
-### <<LIVE_DATE_1110>> — V1.1.10 (dashboard file only) — R95 · R96 · R97
+### 4 Dec 2026 — V1.1.10 (dashboard file only) — R95 · R96 · R97
 
 **Requirement** — closed POs must show nothing in any tracking screen (R95); clearer names for the scope switch (R96); bill lines must get MRP / selling for products that are in the master and Supabase (R97).
 
@@ -434,13 +434,13 @@ No production change is complete until this log is updated.
 
 **Data / Sheet / API changes** — none. **Backward-compatibility impact** — none; server stays 2.8. Closing still sets `closed` / `closedAt` / `closedBy`.
 
-**Deployment** — <<NEW_VERSION_1110>> (dashboard file only — no Apps Script deployment).
+**Deployment** — went live together as V1.1.14 on 4 Dec 2026 — staff deployment version number not reported yet (ask the owner, then write it here) (dashboard file only — no Apps Script deployment).
 
 **Tests performed** — `tests/dashboard/t44.js` (the same data before and after closing: everything visible before, nothing after, in Daily brief / Today / Ask / calendar / fix list / overviews / reminders / Board / Goods check; lists; scope labels; old-code prices, upload code, bill view, edit fill, fix list, MI preview; the V1.1.9c file fails these checks); full `run_all.sh` — self-tests 42 + 54, all dashboard tests, 3,329 buttons pressed, 0 problems.
 - Data check (Supabase, read-only, 14 Oct): erp_snapshot SLV202722SNA MRP 29.33 / selling 24.34, SLV202722SNA/ 31.80 / 22.26; sku_master also has SLV2ASN2722 (nongst SLV2ASN2722/, last seen in sales May 2024, not in erp_snapshot); 1,077 sku_master rows have no erp_snapshot code, 524 of them have a priced product with the same name.
-- LIVE checks: <<LIVE_CHECKS_1110>>
+- LIVE checks: owner, 4 Dec 2026: "I have updated the latest file and it is working fine" (V1.1.14, which contains this release)
 
-**Result** — <<RESULT_1110>>
+**Result** — ✅ LIVE — 4 Dec 2026, as part of V1.1.14
 
 **Known issues** — the old codes stay in the product list (request form / New PO) until they are made inactive in Supabase `sku_master`; a same-name product is used only when exactly one Vasy product has that name. Shipments / bills of a closed PO that are not finished in Vasy no longer show in Today — the close-with-reason plan (R98) adds a check before closing.
 
@@ -450,7 +450,7 @@ No production change is complete until this log is updated.
 
 ---
 
-### <<LIVE_DATE_1111>> — V1.1.11 + server 2.9 — R98 (close with a result and a reason) · C1 · C2 · C7
+### 4 Dec 2026 — V1.1.11 + server 2.9 — R98 (close with a result and a reason) · C1 · C2 · C7
 
 **Requirement** — owner inputs 14 Oct on the plan "Closing POs and PO History": a closed PO is ✅ Completed, ⚠ Closed short (some came) or ✕ Cancelled (nothing shipped); a reason is needed when not completed; the steps not done are kept; closing is blocked while goods are on the way, arrived goods are not on a bill or a bill is not done in Vasy (Management can override with a note); Purchase team and Management close, Management reopens; every short close asks whether the balance goes back to Requests; build all ideas; old closed POs stay "no reason recorded".
 
@@ -462,12 +462,12 @@ No production change is complete until this log is updated.
 
 **Backward-compatibility impact** — older dashboards ignore the new note kinds. V1.1.11 on server 2.8: everything works except "back on Requests", which says the Apps Script needs server 2.9 and lists the lines to add by hand. Deploy the server first.
 
-**Deployment** — <<NEW_VERSION_1111>>.
+**Deployment** — went live together as V1.1.14 on 4 Dec 2026 — staff deployment version number not reported yet (ask the owner, then write it here).
 
 **Tests performed** — `tests/dashboard/t45.js` (results, reason required, balance cancelled, to-dos ticked, steps saved, back on Requests with the original request type and the new PR number, goods on the way block the Purchase team, Management without / with a note, linked PO required and checked, linked PO shows "also covers", bulk close skips the blocked PO, reopen with restore, C1 hint + Keep both, History / PO window / notes show the record); `tests/server/hreq.js` (rows, numbering continues the form counter, request type, audit, refused calls do not use a number, bad token); full `run_all.sh` — self-tests 42 + 54, all dashboard tests, 3,339 buttons pressed, 0 problems. Screenshots of the Close window at desktop and phone width checked.
-- LIVE checks: <<LIVE_CHECKS_1111>>
+- LIVE checks: owner, 4 Dec 2026: "I have updated the latest file and it is working fine" (V1.1.14, which contains this release)
 
-**Result** — <<RESULT_1111>>
+**Result** — ✅ LIVE — 4 Dec 2026, as part of V1.1.14
 
 **Known issues** — the reason list wording waits for the owner's changes. Old V1 lots received but never marked "MI uploaded" block closing (Management can override). The C1 hint looks only at arrivals after the PO was sent.
 
@@ -477,7 +477,7 @@ No production change is complete until this log is updated.
 
 ---
 
-### <<LIVE_DATE_1112>> — V1.1.12 + server 2.10 + products 1.3 — R102 · R103 · R104 · R105 · R106 · R98 update
+### 4 Dec 2026 — V1.1.12 + server 2.10 + products 1.3 — R102 · R103 · R104 · R105 · R106 · R98 update
 
 **Requirement** — owner 27 Nov 2026, priority before the PO History redesign: bill window Tab order and jumping cursor (R102); pending-only lines in the All POs / Fund planning download, plus other useful filters (R103); a closed PO marked closed inside shipments and bills (R104); precise By product search (R105); complete product data from Supabase with the master sheet kept for comparison and mismatches flagged (R106); Operations may close, Purchase team may reopen (R98 update).
 
@@ -497,13 +497,13 @@ No production change is complete until this log is updated.
 
 **Backward-compatibility impact** — V1.1.11 and older dashboards keep working with the wider tab (they read A–P). V1.1.12 on an older server: everything works; the Product data check says the old sync is still running. Deploy order: Apps Script first, run `syncProducts` once, then the dashboard file.
 
-**Deployment** — <<NEW_VERSION_1112>>.
+**Deployment** — went live together as V1.1.14 on 4 Dec 2026 — staff deployment version number not reported yet (ask the owner, then write it here).
 
 **Tests performed** — `tests/dashboard/t46.js` (27 checks: Tab path, Shift+Tab, Enter, cursor kept through a redraw after Tab and after a click; download lines all / not shipped yet / on the way, lines-left-out note, Excel header + By-product sheet, column switch in the preview, remembered choice; shipment label / window / Bills list / bill window mark only the closed PO; "3040", "30*40", "40*5", "sleeve 20"; product fields, Product data check counts / tiles / master values / Any difference / Excel / ⚠ chip / not-from-Supabase warning / hidden for Operations; Operations can close, Purchase team can reopen, Operations cannot reopen); `tests/server/hprod3.js` (Supabase used with no switch set; cost from the latest Vasy bill after discount; stock, HSN, last purchase, master values, Check flags; getProducts fields; report counts; stock / bills refused → sync still writes, cost falls back to master, report says why; switch off → master only, no Supabase call, rows padded); `t45` made version-aware (R98 update); full `run_all.sh`: self-tests 42 + 54, product syncs, conversion undo IDENTICAL, every dashboard test t28–t46, 3,346 buttons pressed, 0 problems. Patch scripts rebuilt the file byte-identical from V1.1.11. Screenshots of the bill window, the download preview, Product data check (desktop + phone) and By product checked.
 - Supabase checks (read-only, 27 Nov): see R106.
-- LIVE checks: <<LIVE_CHECKS_1112>>
+- LIVE checks: owner, 4 Dec 2026: "I have updated the latest file and it is working fine" (V1.1.14, which contains this release)
 
-**Result** — <<RESULT_1112>>
+**Result** — ✅ LIVE — 4 Dec 2026, as part of V1.1.14
 
 **Known issues** — sku_master (w / wo pairing, clean names) and purchase_sku_analytics have not been refreshed in Supabase since 23 Sep; products added in Vasy since then still come through erp_snapshot, paired by code. The old-code clean-up (R100 / C5) is still to do. Other searches that use the compact (no-word) mode — All POs / Fund / History search boxes — still match a digit run anywhere.
 
@@ -511,7 +511,7 @@ No production change is complete until this log is updated.
 
 ---
 
-### <<LIVE_DATE_1113>> — V1.1.13 + products 1.4 — R99 PO History · C3 supplier scorecard · C4 monthly review · R100 old-code list · R98 full reason list
+### 4 Dec 2026 — V1.1.13 + products 1.4 — R99 PO History · C3 supplier scorecard · C4 monthly review · R100 old-code list · R98 full reason list
 
 **Requirement** — owner 30 Nov 2026: "close reason list — add everything", "proceed with next" (R99 PO History redesign with C3 and C4, then R100), and a Supabase check (R107, report only).
 
@@ -530,18 +530,18 @@ No production change is complete until this log is updated.
 
 **Backward-compatibility impact** — older dashboards read A–P only. V1.1.13 on products 1.3: everything works; the old-code list stays empty until products 1.4 runs.
 
-**Deployment** — <<NEW_VERSION_1113>> (Apps Script: Code + ProductsApi, then run syncProducts once; dashboard file to every PC).
+**Deployment** — went live together as V1.1.14 on 4 Dec 2026 — staff deployment version number not reported yet (ask the owner, then write it here) (Apps Script: Code + ProductsApi, then run syncProducts once; dashboard file to every PC).
 
 **Tests performed** — `tests/dashboard/t47.js` (28 checks: 16 reasons, groups, default tick; facts incl. 10 days early / 10 days late, fill, value not received; tiles; tile / period / search filters; row detail with close record, products, timeline, reopen; Excel; scorecard figures and chips, hidden for Operations; short products; monthly review incl. another month and its Excel; reasons tab; reopen from History by the Purchase team; old-code count, clean-up list, Excel column, price fill via the sync's Vasy code); `tests/server/hprod4.js` (old code + Vasy Code; two Vasy products with one name → no guess; products in Vasy and master-only unchanged; getProducts; report); full `run_all.sh` — self-tests 42 + 54, all dashboard tests t28–t47, 3,346 buttons pressed, 0 problems; patch scripts rebuild the file byte-identical from V1.1.12; screenshots of History list (row open), supplier scorecard and monthly review checked.
-- LIVE checks: <<LIVE_CHECKS_1113>>
+- LIVE checks: owner, 4 Dec 2026: "I have updated the latest file and it is working fine" (V1.1.14, which contains this release)
 
-**Result** — <<RESULT_1113>>
+**Result** — ✅ LIVE — 4 Dec 2026, as part of V1.1.14
 
 **Known issues** — R101 (closed POs older than 6 months loaded only when History is opened) is next and needs a server change. Making the old codes inactive in Supabase waits for the owner. "Came late" counts only POs with a promised / expected date and at least one recorded arrival.
 
 **V2 learning** — a closed PO is a fact table row (result, reason, fill, lateness, value missed); supplier performance should be computed once on the server and shared by every screen.
 
-### <<LIVE_DATE_1114>> — V1.1.14 + products 1.5 — R108 master sheet connection removed (Supabase / Vasy only)
+### 4 Dec 2026 — V1.1.14 + products 1.5 — R108 master sheet connection removed (Supabase / Vasy only)
 
 **Requirement** — owner 4 Dec 2026: "if Supabase has the full product data then we can remove the master sheet connection (the master sheet in Google Sheets has not been updated in a very long time)". Also recorded, as separate work: show Vasy's master rate and batch rates together (R109). Supabase restructuring is a V2 decision (R107).
 
@@ -558,12 +558,12 @@ No production change is complete until this log is updated.
 
 **Backward-compatibility impact** — older dashboards keep working (columns unchanged; master lines simply blank). V1.1.14 on products 1.3 / 1.4 shows the old master view plus a "deploy products 1.5" warning. Products never bought since Apr 2024 now have no cost — the PO rate is typed as for any new product.
 
-**Deployment** — <<NEW_VERSION_1114>> (Apps Script: Code + ProductsApi, run syncProducts once; dashboard file to every PC). V1.1.14 contains V1.1.10–V1.1.13.
+**Deployment** — went live together as V1.1.14 on 4 Dec 2026 — staff deployment version number not reported yet (ask the owner, then write it here) (Apps Script: Code + ProductsApi, run syncProducts once; dashboard file to every PC). V1.1.14 contains V1.1.10–V1.1.13.
 
 **Tests performed** — `hprod5.js`: master sheet never opened (even with the old switch = off), MRP 0 not filled, cost from bill or blank, Master columns blank, flags, Settings source, report, getProducts, Supabase down → tab unchanged / sync date not moved / NOT synced message. `t48.js`: chip, summary, no master wording / Source filter, tiles, selling shown, Any difference = warnings only, ⚠ chip, Excel columns, failed-sync warning, older sync still shows master view. Full `run_all.sh`.
-- LIVE checks: <<LIVE_CHECKS_1114>>
+- LIVE checks: owner, 4 Dec 2026: "I have updated the latest file and it is working fine" (V1.1.14, which contains this release)
 
-**Result** — <<RESULT_1114>>
+**Result** — ✅ LIVE — 4 Dec 2026, as part of V1.1.14
 
 **Known issues** — ~9,500 codes never bought since 1 Apr 2024 have no cost. Name / brand / category still prefer the frozen sku_master over today's Vasy (124 names, ~1,030 brands / categories differ) — part of the product data work (R109 / V2). Vasy master vs batch rates: R109.
 
