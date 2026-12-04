@@ -43,7 +43,8 @@ var PROD_HEADERS = ['Canonical Code', 'Product Name', 'Brand', 'Category', 'Subc
   'GST Selling', 'NonGST Selling', 'Unit', 'GST %', 'Source',                          // [V1.1.2 R34] MRP + Selling are GST-INCLUSIVE; Price = cost, excl GST
   // [V1.1.12 R106 · products 1.3] appended — older readers keep working on the first 16 columns
   'HSN', 'Stock w', 'Stock wo', 'Last Purchase', 'Master Name', 'Master MRP w', 'Master MRP wo',
-  'Master Cost w', 'Master Cost wo', 'Check', 'Vasy Updated', 'Cost Source'];
+  'Master Cost w', 'Master Cost wo', 'Check', 'Vasy Updated', 'Cost Source',
+  'Vasy Code'];                                                                           // [V1.1.13 R100 · products 1.4] for an old code: the Vasy code with the same name
 
 var DEFAULT_STATUSES = ['Pending', 'Product Received', 'PO Created', 'Delete Requested'];
 
@@ -253,7 +254,8 @@ function getProducts() {
       mCostG: nc > 23 ? prodNum_(vals[i][23]) : '', mCostN: nc > 24 ? prodNum_(vals[i][24]) : '',
       check: nc > 25 ? String(vals[i][25] == null ? '' : vals[i][25]).trim() : '',
       vasyUpd: nc > 26 ? prodDate_(vals[i][26]) : '',
-      costSrc: nc > 27 ? String(vals[i][27] == null ? '' : vals[i][27]).trim() : ''
+      costSrc: nc > 27 ? String(vals[i][27] == null ? '' : vals[i][27]).trim() : '',
+      vasyCode: nc > 28 ? String(vals[i][28] == null ? '' : vals[i][28]).trim() : ''   // [R100]
     });
   }
   return out;

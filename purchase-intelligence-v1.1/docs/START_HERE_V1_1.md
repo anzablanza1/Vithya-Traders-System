@@ -48,7 +48,7 @@ Script Properties (values never in Git): `VT_API_TOKEN`, `VT_SB_KEY`, `VT_PIN_SA
 ## 5. Current state (keep this short and current)
 
 - LIVE: V1.1.9c · server 2.8 (LiveApi 7.2 + ShipmentApi + BillApi) · products 1.2 — owner confirmed 14 Oct 2026. Restructure phases 1–4 (R49) are all LIVE.
-- Built and tested, NOT yet confirmed LIVE (27 Nov 2026): V1.1.10 (R95–R97), V1.1.11 + server 2.9 (R98 close with a reason), V1.1.12 + server 2.10 + products 1.3 (R102–R106, R98 update). V1.1.12 contains all three. Apps Script files changed since 2.8: `LiveApi 7.2.js`, `Code.js`, `ProductsApi.js`.
+- Built and tested, NOT yet confirmed LIVE (27 Nov 2026): V1.1.10 (R95–R97), V1.1.11 + server 2.9 (R98 close with a reason), V1.1.12 + server 2.10 + products 1.3 (R102–R106, R98 update). V1.1.12 contains all three. Apps Script files changed since 2.8: `LiveApi 7.2.js`, `Code.js`, `ProductsApi.js`. V1.1.13 + products 1.4 (4 Dec 2026: R99 PO History, C3, C4, R100, full reason list) contains V1.1.10–V1.1.12; since V1.1.12 only `Code.js` and `ProductsApi.js` changed on the server side. Supabase status: `../../docs/SUPABASE_HEALTH_CHECK_2026-12-04.md`.
 - Script Properties on LIVE: `VT_API_TOKEN`, PIN hashes, `VT_PIN_OPS` (Operations PIN, set from Management). Never copy their values into Git.
 - In progress: see the top of `PROJECT_STATE.md` → "Current next items".
 - Restructure plan v3 approved in principle: `DASHBOARD_STRUCTURE_PROPOSAL.md` (R49, phases 1–4; four modes R56; closed POs only in Analyse R57; bills before or after arrival R58).

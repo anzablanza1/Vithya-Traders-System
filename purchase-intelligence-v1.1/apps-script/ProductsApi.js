@@ -27,9 +27,13 @@
  *     not in Vasy · not in master · name differs · MRP w differs · MRP wo differs · cost w differs · cost wo differs ·
  *     no MRP in Vasy · inactive in Vasy
  *   Stock and purchase bills are optional: if Supabase refuses them, the sync still runs and the report says why.
+ *
+ * [V1.1.13 R100 · products 1.4] (Dec 2026) — "not in Vasy" now means no Vasy item for either code (sku_master-only codes
+ *   included). Such a code is an "old code" when exactly one product with the same name IS in Vasy; that Vasy code goes in
+ *   the new last column "Vasy Code". Analyse › Product data check › "old code" is the clean-up list.
  */
 
-var PRODUCTS_V11_VERSION = 'products 1.3 (V1.1.12)';
+var PRODUCTS_V11_VERSION = 'products 1.4 (V1.1.13)';
 var PROD_REPORT_TAB = 'V1.1 Product Sync Report';
 
 function prodSbGetAll_(table, select, order) {
@@ -118,6 +122,11 @@ function syncProductsV11_() {
 
   var rows = [], rep = [], repTop = [], cNoMrp = 0, cBoth = 0, cSb = 0, cMa = 0, cDiff = 0, cPrice = 0, cFb = 0, cSpDiff = 0;
   var FL = {}, cVasyCost = 0, cMasterCost = 0;   // [R106] flag counts
+  // [R100] names of products that ARE in Vasy → their code (only when one product has that name)
+  var VN = {};
+  order.forEach(function (c) { var p = P[c]; var e1 = p.gstCode ? E[p.gstCode] : null, e2 = p.nonCode ? E[p.nonCode] : null; if (!e1 && !e2) return;
+    var nm = prodNormName_(p.name || (e1 && prodStripLane_(e1.name)) || (e2 && prodStripLane_(e2.name)) || ''); if (!nm) return;
+    VN[nm] = (VN[nm] === undefined) ? c : null; });
   order.forEach(function (c) {
     var p = P[c], m = master[c] || {};
     var eg = p.gstCode ? E[p.gstCode] : null, en = p.nonCode ? E[p.nonCode] : null;
@@ -148,12 +157,14 @@ function syncProductsV11_() {
     var stk = ST[c] || {};
     var upd = [eg && eg.upd, en && en.upd].filter(Boolean).sort().pop() || '';
     var flags = prodFlags_(p, m, eg, en, name, gstMrp, nonMrp, lcG, lcN);
+    var vasyCode = '';
+    if (!eg && !en) { var tw = VN[prodNormName_(name)]; if (tw && tw !== c) { vasyCode = tw; flags.push('old code'); } }   // [R100]
     flags.forEach(function (f) { FL[f] = (FL[f] || 0) + 1; });
     rows.push([c, name, p.brand || m.brand || (eg && eg.brand) || '', p.cat || m.cat || (eg && eg.cat) || '', p.subcat || m.subcat || '',
       gCode, costG, nCode, costN,
       gstMrp, nonMrp, gstSp, nonSp, unit, tax, src,
       hsn, stk.w === undefined ? '' : stk.w, stk.wo === undefined ? '' : stk.wo, lastBuy, m.name || '',
-      (m.gstMrp === undefined ? '' : m.gstMrp), (m.nonMrp === undefined ? '' : m.nonMrp), mCostG, mCostN, flags.join('; '), upd, costSrc]);
+      (m.gstMrp === undefined ? '' : m.gstMrp), (m.nonMrp === undefined ? '' : m.nonMrp), mCostG, mCostN, flags.join('; '), upd, costSrc, vasyCode]);
     // report lines
     var note = '';
     if (src === 'Master') note = 'only in the master sheet';
@@ -237,7 +248,7 @@ function prodDiff_(a, b, pct) { a = Number(a) || 0; b = Number(b) || 0; return a
 // [V1.1.12 R106] what differs between Vasy (Supabase) and the master sheet for one product
 function prodFlags_(p, m, eg, en, name, gstMrp, nonMrp, lcG, lcN) {
   var f = [];
-  if (!p.inSb) f.push('not in Vasy');
+  if (!eg && !en) f.push('not in Vasy');                 // [R100] sku_master-only codes too (was: only master-only)
   else if (!p.inMaster) f.push('not in master');
   if (p.inSb && p.inMaster && m.name && prodNormName_(m.name) !== prodNormName_(name)) f.push('name differs');
   if (prodDiff_(m.gstMrp, eg && eg.mrp, 0.01)) f.push('MRP w differs');

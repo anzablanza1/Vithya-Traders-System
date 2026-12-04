@@ -84,3 +84,9 @@ Columns A–P unchanged in position. Appended: Q HSN · R Stock w · S Stock wo 
 - Check values: not in Vasy · not in master · name differs · MRP w differs (>1%) · MRP wo differs · cost w differs (>5%) · cost wo differs · no MRP in Vasy · inactive in Vasy.
 - `syncProducts` uses Supabase unless Script Property `V11_PRODUCTS_SB` = off. Optional tables `stock_live` and `purchase_bill_data` can be refused without stopping the sync (the report says so).
 - Data reply (`api=data`) carries `productSync` {at, count, source} from Settings rows 4, 5, 7.
+
+## V1.1.13 — Products tab (products 1.4, R100)
+
+Column AC **Vasy Code**: for a product that has no Vasy item for either code ("not in Vasy") and whose name matches exactly one
+product that IS in Vasy, the code of that Vasy product; Check then includes "old code". Blank otherwise.
+PO Meta notes kinds used by PO History (V1.1.11+): `close` {result, reason, rk, note, link, linkId, override, steps, tot, lines[{d,i,c,o,r,t,x}], back}, `reopen`, `covers`, `covok`.

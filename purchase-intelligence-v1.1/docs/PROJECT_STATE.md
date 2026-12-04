@@ -45,7 +45,7 @@ V1.1.1 onwards were tested in simulation first, then on a separate trial deploym
 ## Current next items
 
 0. R49 dashboard restructure — ALL phases LIVE (V1.1.7 → V1.1.9c, owner confirmed 14 Oct 2026). Next: closed POs out of every Track screen, clearer scope labels, MRP / selling price fill, close-with-reason + PO History redesign (plans).
-0. Waiting for the owner's LIVE check (27 Nov 2026): V1.1.12 + server 2.10 + products 1.3 — includes V1.1.10 (R95–R97) and V1.1.11 (R98, server 2.9) plus R102–R106. Next after that: R99 PO History redesign (+ C3 supplier scorecard, C4 monthly review), R100 old-code clean-up list, R101 load old closed POs on demand; reason-list wording from the owner.
+0. Waiting for the owner's LIVE check (4 Dec 2026): V1.1.13 + products 1.4 (contains V1.1.10–V1.1.12, server 2.10). Supabase edge logs on 4 Dec show the purchase sheet's script reading stock_live and purchase_bill_data, i.e. products 1.3 was deployed; the dashboard's LIVE state is not confirmed. Next: R101 (load old closed POs on demand, server change); owner decisions pending: R107 security fix for public views, R100 making old codes inactive in Supabase.
 0. R50 Apps Script clean-up — owner action.
 1. R41 — product charge insight should also read V1.1 bill charges.
 2. V1.1-06 — line-level Goods Check / receipt with rejections (replaces the interim "Mark arrived").

@@ -508,3 +508,35 @@ No production change is complete until this log is updated.
 **Known issues** — sku_master (w / wo pairing, clean names) and purchase_sku_analytics have not been refreshed in Supabase since 23 Sep; products added in Vasy since then still come through erp_snapshot, paired by code. The old-code clean-up (R100 / C5) is still to do. Other searches that use the compact (no-word) mode — All POs / Fund / History search boxes — still match a digit run anywhere.
 
 **V2 learning** — one product identity service fed by Vasy, with the master sheet retired; numbers and sizes need their own search rules, separate from word chains; screens that redraw must own focus.
+
+---
+
+### <<LIVE_DATE_1113>> — V1.1.13 + products 1.4 — R99 PO History · C3 supplier scorecard · C4 monthly review · R100 old-code list · R98 full reason list
+
+**Requirement** — owner 30 Nov 2026: "close reason list — add everything", "proceed with next" (R99 PO History redesign with C3 and C4, then R100), and a Supabase check (R107, report only).
+
+**Files changed**
+- `frontend/VT_Purchase_Intelligence_V1_1.html` (chip "V1.1.13 · Vaigai"):
+  - R98: `CLOSE_REASONS` 16 reasons with groups (`g`) shown as option groups; `back` default for cantsupply, quality, wrongitem, moq.
+  - R99: new `posHistory` (old one kept as `posHistory_v9`) with `HIST2` state, `hist2Set`, `hist2Toggle`, `HIST_PERIODS`, `histPeriodRange`, `histFacts` (result, reason, ordered / received / cancelled / excess, fill %, value ordered / received / not received, days open, lead = sent → first arrival, late = last arrival − promised via `histDays`, which keeps early (negative) days), `histBase`, `histFilter`, `histTimeline`, `histTabs`, `histListHTML`, `histProdRows` / `histProdHTML`, `histRsnHTML`, Excel `histExcel` (3 sheets).
+  - C3: `supScoreBuild`, `supScoreOf` (last 12 months, memo), `supScoreChip` in the Ask by supplier header and the PO Builder group header (hidden in Operations); `histSupHTML`.
+  - C4: `histMonths`, `histMonthData`, `histMonthHTML`, `histMonthExcel`.
+  - R100: reads `vasyCode`; `PCK_WARN` adds "old code"; Product data check shows the old-code count, the Vasy code per row and an Excel column; `prodTwin` uses the sync's Vasy code first.
+- `apps-script/ProductsApi.js` (**products 1.4**): "not in Vasy" = no Vasy item for either code; `VN` name index of products that are in Vasy; a product not in Vasy whose name matches exactly one Vasy product gets "old code" and its code in the new column; report counts it.
+- `apps-script/Code.js`: `PROD_HEADERS` + 'Vasy Code' (column AC); `getProducts` returns `vasyCode`.
+- Repository: `docs/SUPABASE_HEALTH_CHECK_2026-12-04.md`, `supabase/proposed/2026-12-04_lock_public_views.sql` (not applied), `patches/v1.1.13/`.
+
+**Data / Sheet / API changes** — Products tab: column AC "Vasy Code". No server route changes (server stays 2.10). No Supabase change.
+
+**Backward-compatibility impact** — older dashboards read A–P only. V1.1.13 on products 1.3: everything works; the old-code list stays empty until products 1.4 runs.
+
+**Deployment** — <<NEW_VERSION_1113>> (Apps Script: Code + ProductsApi, then run syncProducts once; dashboard file to every PC).
+
+**Tests performed** — `tests/dashboard/t47.js` (28 checks: 16 reasons, groups, default tick; facts incl. 10 days early / 10 days late, fill, value not received; tiles; tile / period / search filters; row detail with close record, products, timeline, reopen; Excel; scorecard figures and chips, hidden for Operations; short products; monthly review incl. another month and its Excel; reasons tab; reopen from History by the Purchase team; old-code count, clean-up list, Excel column, price fill via the sync's Vasy code); `tests/server/hprod4.js` (old code + Vasy Code; two Vasy products with one name → no guess; products in Vasy and master-only unchanged; getProducts; report); full `run_all.sh` — self-tests 42 + 54, all dashboard tests t28–t47, 3,346 buttons pressed, 0 problems; patch scripts rebuild the file byte-identical from V1.1.12; screenshots of History list (row open), supplier scorecard and monthly review checked.
+- LIVE checks: <<LIVE_CHECKS_1113>>
+
+**Result** — <<RESULT_1113>>
+
+**Known issues** — R101 (closed POs older than 6 months loaded only when History is opened) is next and needs a server change. Making the old codes inactive in Supabase waits for the owner. "Came late" counts only POs with a promised / expected date and at least one recorded arrival.
+
+**V2 learning** — a closed PO is a fact table row (result, reason, fill, lateness, value missed); supplier performance should be computed once on the server and shared by every screen.
