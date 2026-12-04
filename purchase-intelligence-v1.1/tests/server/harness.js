@@ -7,7 +7,7 @@ function mkSheet(name){const s={name,data:[],maxRows:1000,getLastRow(){return th
 const sheets={};const add=n=>(sheets[n]=mkSheet(n));const P={VT_API_TOKEN:'x'};
 const ss={getSheetByName:n=>sheets[n]||null,insertSheet:add,getSheets:()=>Object.values(sheets),getId:()=>'1ojAFR5wv6tKt94CB0EwoEs14iCp7lPeRbnhBvjm6XX8',getName:()=>'mock',getSpreadsheetTimeZone:()=>'Asia/Kolkata'};
 const ctx={SpreadsheetApp:{getActiveSpreadsheet:()=>ss,openById:()=>ss},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
- Utilities:{formatDate:(d,tz,f)=>f==='yyyyMMdd'?d.toISOString().slice(0,10).replace(/-/g,''):d.toISOString().slice(0,16).replace('T',' ')},Logger:{log(){}},
+ Utilities:{formatDate:(d,tz,f)=>f==='yyyyMMdd'?d.toISOString().slice(0,10).replace(/-/g,''):d.toISOString().slice(0,16).replace('T',' ')},Logger:{log(){}},Session:{getScriptTimeZone:()=>'Asia/Kolkata'},
  PropertiesService:{getScriptProperties:()=>({getProperty:k=>P[k]||null,setProperty:(k,v)=>{P[k]=v;}})},
  ContentService:{createTextOutput:t=>({setMimeType(){return t;}}),MimeType:{JSON:1}},console,Date,JSON,Math,Object,String,Number,isFinite,parseInt};
 vm.createContext(ctx);['Code.js','gc.js','LiveApi.js','ShipmentApi.js','BillApi.js'].forEach(f=>vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f}));

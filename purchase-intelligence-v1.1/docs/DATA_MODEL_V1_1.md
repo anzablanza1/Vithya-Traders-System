@@ -89,4 +89,13 @@ Columns A–P unchanged in position. Appended: Q HSN · R Stock w · S Stock wo 
 
 Column AC **Vasy Code**: for a product that has no Vasy item for either code ("not in Vasy") and whose name matches exactly one
 product that IS in Vasy, the code of that Vasy product; Check then includes "old code". Blank otherwise.
+## V1.1.14 — Products tab (products 1.5, R108): the Google master sheet is retired
+
+- The product sync reads **only Supabase** (sku_master, erp_snapshot, stock_live, purchase_bill_data). The old master sheet (`1fVUY4Jinmlov…`, gid 2046213878) is no longer opened; `V11_PRODUCTS_SB` is no longer read.
+- Same 29 columns. U Master Name · V–W Master MRP · X–Y Master Cost are always blank. P Source = "Supabase". AB Cost Source = "Vasy bill" or blank.
+- MRP / selling: Vasy only (0 / blank stays blank → "no MRP in Vasy"). Cost: last Vasy purchase bill only (bills from 1 Apr 2024), else blank.
+- Check values now: not in Vasy · no purchase bill (info, not a warning) · no MRP in Vasy · inactive in Vasy · old code.
+- Supabase unreadable → the Products tab is left as it was; Settings B7 = "NOT synced <date> — Supabase could not be read (…)"; B4 (Last product sync) not moved.
+- Rates: erp_snapshot gives one MRP + one selling per code. Vasy also keeps batch rates (per purchase) — not in Supabase yet (R109).
+
 PO Meta notes kinds used by PO History (V1.1.11+): `close` {result, reason, rk, note, link, linkId, override, steps, tot, lines[{d,i,c,o,r,t,x}], back}, `reopen`, `covers`, `covok`.

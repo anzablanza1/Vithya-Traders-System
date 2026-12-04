@@ -540,3 +540,31 @@ No production change is complete until this log is updated.
 **Known issues** — R101 (closed POs older than 6 months loaded only when History is opened) is next and needs a server change. Making the old codes inactive in Supabase waits for the owner. "Came late" counts only POs with a promised / expected date and at least one recorded arrival.
 
 **V2 learning** — a closed PO is a fact table row (result, reason, fill, lateness, value missed); supplier performance should be computed once on the server and shared by every screen.
+
+### <<LIVE_DATE_1114>> — V1.1.14 + products 1.5 — R108 master sheet connection removed (Supabase / Vasy only)
+
+**Requirement** — owner 4 Dec 2026: "if Supabase has the full product data then we can remove the master sheet connection (the master sheet in Google Sheets has not been updated in a very long time)". Also recorded, as separate work: show Vasy's master rate and batch rates together (R109). Supabase restructuring is a V2 decision (R107).
+
+**Check done first (Supabase, 4 Dec)** — erp_snapshot: 14,240 Vasy codes, every one with name, brand, category, unit, GST %; 14,233 with HSN; 13,978 with MRP + selling; nightly (3 Dec). Cost: purchase_bill_data starts 1 Apr 2024 — 4,693 codes have a bill, 9,547 do not (their cost came only from the stale master). 262 codes have MRP 0 in Vasy (28 of them with stock). Sub-category exists only in sku_master (frozen 23 Sep); Vasy gives department + category.
+
+**Files changed**
+- `apps-script/Code.js`: removed `MASTER_ID`, `MASTER_GID`, `MASTER_MAP`, `readMasterByCanon_`, `syncProductsMasterOnly_` and the `V11_PRODUCTS_SB` switch; `syncProducts` = `syncProductsV11_` only (clear error if ProductsApi is missing). `PROD_HEADERS` unchanged (the 5 Master columns stay, blank).
+- `apps-script/ProductsApi.js` (**products 1.5**): master never read; MRP / selling from Vasy only; cost = last Vasy bill only, else blank with info flag "no purchase bill"; brand / category: sku_master, then Vasy; Source = "Supabase"; flags: not in Vasy · no purchase bill (info) · no MRP in Vasy · inactive in Vasy · old code; Supabase unreadable → Products tab untouched, report "NOT changed", Settings › Product source "NOT synced …", Last product sync not moved; report rewritten without master lines.
+- `frontend/VT_Purchase_Intelligence_V1_1.html` (chip "V1.1.14 · Vaigai"): Product data check — `pckHasMaster()`; without master data: no master lines / Source filter / master Excel columns; selling under each MRP; summary "N products from Vasy · not in Vasy · never bought since Apr 2024"; tile "no purchase bill"; warnings for a failed sync and for a sheet still on the master sync; ⚠ chip text "Product data needs a look". A tab written by products 1.3 / 1.4 still shows the old master view.
+- Tests: `tests/server/hprod5.js` (new, 18 checks), `tests/dashboard/t48.js` (new, 14 checks), `tests/server/harness.js` (+ Session), `tests/server/hprod3.js` (master expectations removed), `tests/server/hprod.js` removed (tested the retired master fallback), `tests/run_all.sh`.
+- `patches/v1.1.14/` (r108_server.py, r108_dash.py + README).
+
+**Data / Sheet / API changes** — Products tab: same 29 columns; U–Y (Master …) now always blank; P Source always "Supabase"; Check values changed (see above). Settings B7 text. No route change (server stays 2.10). No Supabase change. Script Property `V11_PRODUCTS_SB` is no longer read (can be deleted).
+
+**Backward-compatibility impact** — older dashboards keep working (columns unchanged; master lines simply blank). V1.1.14 on products 1.3 / 1.4 shows the old master view plus a "deploy products 1.5" warning. Products never bought since Apr 2024 now have no cost — the PO rate is typed as for any new product.
+
+**Deployment** — <<NEW_VERSION_1114>> (Apps Script: Code + ProductsApi, run syncProducts once; dashboard file to every PC). V1.1.14 contains V1.1.10–V1.1.13.
+
+**Tests performed** — `hprod5.js`: master sheet never opened (even with the old switch = off), MRP 0 not filled, cost from bill or blank, Master columns blank, flags, Settings source, report, getProducts, Supabase down → tab unchanged / sync date not moved / NOT synced message. `t48.js`: chip, summary, no master wording / Source filter, tiles, selling shown, Any difference = warnings only, ⚠ chip, Excel columns, failed-sync warning, older sync still shows master view. Full `run_all.sh`.
+- LIVE checks: <<LIVE_CHECKS_1114>>
+
+**Result** — <<RESULT_1114>>
+
+**Known issues** — ~9,500 codes never bought since 1 Apr 2024 have no cost. Name / brand / category still prefer the frozen sku_master over today's Vasy (124 names, ~1,030 brands / categories differ) — part of the product data work (R109 / V2). Vasy master vs batch rates: R109.
+
+**V2 learning** — one product source (Vasy via Supabase); cost history needs bills from before Apr 2024 or a Vasy purchase-price field; rates need a batch-level table.

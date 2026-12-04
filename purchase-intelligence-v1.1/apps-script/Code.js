@@ -3,6 +3,10 @@
  * ───────────────────────────────────────────
  * VERSION:  VT-PO v9 "Thamirabarani"   (2026-07)
  * CHANGELOG (newest first):
+ *   V1.1.14 R108 (2026-12) - the old Google master sheet is NO LONGER READ. Products come only from
+ *                Supabase (ProductsApi.gs, products 1.5). Removed: MASTER_ID / MASTER_GID / MASTER_MAP,
+ *                readMasterByCanon_(), syncProductsMasterOnly_() and the V11_PRODUCTS_SB switch.
+ *                The 5 "Master ..." columns of the Products tab stay (blank) so every reader keeps working.
  *   V1.1-04a "Vaigai" (2026-10) - getLineProgress(): received & shipped now come from
  *                shpQtyByPoCode_() (ShipmentApi.gs) — true received from V1 lots, not the
  *                Receipts tab (which repeats rows and logs shipped qty). Falls back to the old
@@ -42,19 +46,13 @@ var PROD_HEADERS = ['Canonical Code', 'Product Name', 'Brand', 'Category', 'Subc
   'GST Code', 'GST Price', 'NonGST Code', 'NonGST Price', 'GST MRP', 'NonGST MRP',   // VT-015
   'GST Selling', 'NonGST Selling', 'Unit', 'GST %', 'Source',                          // [V1.1.2 R34] MRP + Selling are GST-INCLUSIVE; Price = cost, excl GST
   // [V1.1.12 R106 · products 1.3] appended — older readers keep working on the first 16 columns
-  'HSN', 'Stock w', 'Stock wo', 'Last Purchase', 'Master Name', 'Master MRP w', 'Master MRP wo',
-  'Master Cost w', 'Master Cost wo', 'Check', 'Vasy Updated', 'Cost Source',
+  'HSN', 'Stock w', 'Stock wo', 'Last Purchase', 'Master Name', 'Master MRP w', 'Master MRP wo',     // [V1.1.14 R108] the 5 Master columns
+  'Master Cost w', 'Master Cost wo', 'Check', 'Vasy Updated', 'Cost Source',                         // stay but are left BLANK (master sheet retired)
   'Vasy Code'];                                                                           // [V1.1.13 R100 · products 1.4] for an old code: the Vasy code with the same name
 
 var DEFAULT_STATUSES = ['Pending', 'Product Received', 'PO Created', 'Delete Requested'];
 
-var MASTER_ID = '1fVUY4JinmlovVLfQO6fkDL8ghElDeslCr_pZDHYpq7s';
-var MASTER_GID = 2046213878;
-var MASTER_MAP = [
-  ['Product Name', 'description'], ['Code', 'code no'], ['Brand', 'brand'],
-  ['Category', 'category'], ['Subcategory', 'subcategory'], ['Price', 'no tax'],
-  ['MRP', 'mrp']   // VT-015 — single master column, split by lane in syncProducts()
-];
+// [V1.1.14 R108] the old Google master sheet (MASTER_ID / MASTER_GID / MASTER_MAP) is retired — not read any more.
 
 var SYNC_COOLDOWN_MIN = 30;
 
@@ -116,85 +114,11 @@ function onOpen() {
     .addToUi();
 }
 
-// [V1.1.2 R34] Supabase first (ProductsApi.gs), master sheet fills the gaps. If ProductsApi.gs is
-// not installed, or Supabase cannot be reached, the old master-only sync runs exactly as before.
-// Switch: Script Property V11_PRODUCTS_SB = on  (off / missing = old master-only sync, exactly as before).
+// [V1.1.14 R108] products come ONLY from Supabase (ProductsApi.gs). If Supabase cannot be read, the Products tab is
+// left exactly as it was (yesterday's list) and the report says why — it is never emptied, and the master sheet is not used.
 function syncProducts() {
-  // [V1.1.12 R106] Supabase is now the DEFAULT. Only V11_PRODUCTS_SB = off forces the old master-only sync.
-  var on = true;
-  try { on = String(PropertiesService.getScriptProperties().getProperty('V11_PRODUCTS_SB') || '').toLowerCase() !== 'off'; } catch (e) {}
-  if (on && typeof syncProductsV11_ === 'function') return syncProductsV11_();
-  return syncProductsMasterOnly_();
-}
-// master sheet → { canon: {name, brand, cat, subcat, gstCode, gstPrice, nonCode, nonPrice, gstMrp, nonMrp} }
-function readMasterByCanon_() {
-  var master = SpreadsheetApp.openById(MASTER_ID);
-  var sheets = master.getSheets(), src = null;
-  for (var i = 0; i < sheets.length; i++) if (sheets[i].getSheetId() === MASTER_GID) { src = sheets[i]; break; }
-  if (!src) src = sheets[0];
-
-  var data = src.getDataRange().getValues();
-  if (data.length < 2) throw new Error('Master sheet tab has no data rows.');
-  var hdr = data[0].map(function (h) { return String(h).trim().toLowerCase(); });
-  function findCol(name) {
-    var n = name.toLowerCase().trim(), i = hdr.indexOf(n);
-    if (i >= 0) return i;
-    var nd = n.replace(/\s+/g, '');
-    for (var j = 0; j < hdr.length; j++) if (hdr[j].replace(/\s+/g, '') === nd) return j;
-    return -1;
-  }
-  var idx = {}, missing = [];
-  for (var m = 0; m < MASTER_MAP.length; m++) {
-    var c = findCol(MASTER_MAP[m][1]); if (c < 0) missing.push(MASTER_MAP[m][1]); idx[MASTER_MAP[m][0]] = c;
-  }
-  if (missing.length) throw new Error('Columns not found in master sheet: ' + missing.join(', '));
-
-  var byCanon = {};
-  for (var r = 1; r < data.length; r++) {
-    var rawCode = String(data[r][idx['Code']] || '').trim();
-    var name = String(data[r][idx['Product Name']] || '').trim();
-    if (!name) continue;
-    var isNonGst = /\/\s*$/.test(rawCode);
-    var canon = rawCode.replace(/\/+\s*$/, '').trim() || ('NM:' + name.toLowerCase());
-    if (!byCanon[canon]) {
-      byCanon[canon] = {
-        name: name, brand: String(data[r][idx['Brand']] || '').trim(),
-        cat: String(data[r][idx['Category']] || '').trim(), subcat: String(data[r][idx['Subcategory']] || '').trim(),
-        gstCode: '', gstPrice: '', nonCode: '', nonPrice: '', gstMrp: '', nonMrp: ''   // VT-015
-      };
-    }
-    var rec = byCanon[canon];
-    if (!rec.name) rec.name = name;
-    var price = data[r][idx['Price']];
-    var mrp = data[r][idx['MRP']];                                                       // VT-015
-    if (isNonGst) { rec.nonCode = rawCode; rec.nonPrice = price; rec.nonMrp = mrp; }      // VT-015
-    else { rec.gstCode = rawCode || canon; rec.gstPrice = price; rec.gstMrp = mrp; }      // VT-015
-  }
-  return byCanon;
-}
-function syncProductsMasterOnly_() {
-  var byCanon = readMasterByCanon_();
-
-  var out = [];
-  for (var canonKey in byCanon) {
-    if (!byCanon.hasOwnProperty(canonKey)) continue;
-    var rec = byCanon[canonKey];
-    var row = [canonKey, rec.name, rec.brand, rec.cat, rec.subcat, rec.gstCode, rec.gstPrice, rec.nonCode, rec.nonPrice, rec.gstMrp, rec.nonMrp,   // VT-015
-      '', '', '', '', 'Master'];                                                           // [V1.1.2]
-    while (row.length < PROD_HEADERS.length) row.push('');                               // [R106] wider tab
-    out.push(row);
-  }
-
-  var dest = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TABS.PROD);
-  if (dest.getMaxColumns() < PROD_HEADERS.length) dest.insertColumnsAfter(dest.getMaxColumns(), PROD_HEADERS.length - dest.getMaxColumns());   // [R106]
-  dest.getRange(1, 1, 1, PROD_HEADERS.length).setValues([PROD_HEADERS]);
-  if (dest.getLastRow() > 1) dest.getRange(2, 1, dest.getLastRow() - 1, PROD_HEADERS.length).clearContent();
-  if (out.length) dest.getRange(2, 1, out.length, PROD_HEADERS.length).setValues(out);
-
-  var st = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TABS.SET);
-  st.getRange('A4:B4').setValues([['Last product sync', new Date()]]);
-  st.getRange('A5:B5').setValues([['Products synced', out.length]]);
-  return out.length;
+  if (typeof syncProductsV11_ !== 'function') throw new Error('ProductsApi.gs is missing — add it back (products come only from Supabase).');
+  return syncProductsV11_();
 }
 function syncProductsMenu() {
   try { var n = syncProducts(); SpreadsheetApp.getActiveSpreadsheet().toast('Synced ' + n + ' canonical products.', 'PO Form', 6); }

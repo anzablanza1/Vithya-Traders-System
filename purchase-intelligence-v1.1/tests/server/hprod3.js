@@ -1,4 +1,4 @@
-// [V1.1.12 R106 · products 1.3] Supabase by default, stock + last Vasy purchase cost + master comparison flags
+// [V1.1.12 R106 · products 1.3] Supabase by default, stock + last Vasy purchase cost — [V1.1.14 R108] master comparison retired, sheet data below is ignored
 const vm=require('vm'),fs=require('fs');
 let src=fs.readFileSync('harness.js','utf8');
 src=src.replace("['Code.js','gc.js','LiveApi.js','ShipmentApi.js','BillApi.js']","['Code.js','gc.js','LiveApi.js','ShipmentApi.js','BillApi.js','ProductsApi.js','RegisterApi.js']");
@@ -36,12 +36,12 @@ const s=row('SLV1');console.log('SLV1:',JSON.stringify(s));
 console.log('  cost w = last Vasy bill 16 (not master 15.9):',s['GST Price']===16,'| cost wo after 10% discount 14.4:',s['NonGST Price']===14.4,'| cost source:',s['Cost Source']);
 console.log('  stock',s['Stock w'],s['Stock wo'],'| HSN',s['HSN'],'| last purchase',s['Last Purchase'],'| master name kept:',s['Master Name'],'| check:',s['Check']);
 const b=row('BG04VTF');console.log('BG04VTF check:',b['Check'],'| master MRP w',b['Master MRP w'],'vs Vasy',b['GST MRP'],'| updated',b['Vasy Updated']);
-console.log('OLD1 check:',row('OLD1')['Check'],'| NEW2 check:',row('NEW2')['Check'],'| NEW2 cost source:',JSON.stringify(row('NEW2')['Cost Source']));
+console.log('NEW2 check:',row('NEW2')['Check'],'| NEW2 cost source:',JSON.stringify(row('NEW2')['Cost Source']),'| OLD1 (master-only) gone [R108]:',!sheets['Products'].data.some(r=>r[0]==='OLD1'));
 const g=ctx.getProducts().find(p=>p.code==='SLV1');console.log('getProducts SLV1:',JSON.stringify({stockW:g.stockW,lastBuy:g.lastBuy,mName:g.mName,mCostG:g.mCostG,check:g.check,costSrc:g.costSrc,gstPrice:g.gstPrice}));
 const rep=sheets['V1.1 Product Sync Report'].data.map(r=>r.filter(x=>x!==''&&x!=null).join(' | '));console.log(rep.filter(l=>/^Check:|Cost from|stock_live rows|purchase_bill_data rows|Optional/.test(l)).join('\\n'));
 add('Settings');const d=JSON.parse(ctx.handleApi_('data',{},{token:'x'}));console.log('data reply has productSync:',JSON.stringify(d.productSync));
 // optional tables refused → sync still writes everything else
 fail={stock:1,bills:1};urls.length=0;console.log('stock + bills refused → synced',ctx.syncProducts(),'| cost source falls back:',row('SLV1')['Cost Source'],row('SLV1')['GST Price'],'| report:',sheets['V1.1 Product Sync Report'].data.map(r=>r.join(' ')).filter(l=>/Optional/.test(l)).join(''));
-// switch off → master only
-fail={};P.V11_PRODUCTS_SB='off';urls.length=0;console.log('V11_PRODUCTS_SB=off → master-only synced',ctx.syncProducts(),'| Supabase called:',urls.length,'| columns',sheets['Products'].data[1].length,'| source',sheets['Products'].data[1][15]);
+// [V1.1.14 R108] the old switch is ignored: still Supabase
+fail={};P.V11_PRODUCTS_SB='off';urls.length=0;console.log('V11_PRODUCTS_SB=off is ignored [R108] → synced',ctx.syncProducts(),'| Supabase called:',urls.length>0,'| source',sheets['Products'].data[1][15]);
 `);

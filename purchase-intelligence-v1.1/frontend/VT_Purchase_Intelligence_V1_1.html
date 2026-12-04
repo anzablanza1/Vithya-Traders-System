@@ -689,7 +689,7 @@ html[data-theme="dark"] .live-conn{background:#23201c}
     </span>
 
     <span class="nav-right"><span class="vtq"><input id="vt-q" placeholder="🔍 PO · SH · BL · LR · product  ( / )" autocomplete="off" oninput="vtQRun(this.value)" onfocus="vtQRun(this.value)" onkeydown="vtQKey(event)" onblur="setTimeout(()=>{const b=document.getElementById('vt-qr');if(b)b.style.display='none';},200)"><div id="vt-qr" class="vtq-r" style="display:none"></div></span><span id="mode-chip" class="mode-chip ops" title="Your current access level">Operations</span>
-    <span class="nav-ver" title="Purchase Intelligence V1.1 — transitional upgrade (multi-PO shipments + bills)">V1.1.13 · Vaigai</span></span>
+    <span class="nav-ver" title="Purchase Intelligence V1.1 — transitional upgrade (multi-PO shipments + bills)">V1.1.14 · Vaigai</span></span>
   </nav>
   <nav id="subnav" style="display:none"></nav>
 </header>
@@ -10727,16 +10727,17 @@ function noteKindLine(n){if(n.kind==='call')return (FU_OUT[n.outcome]||['📞'])
   if(n.kind==='reopen')return '↺ reopened — '+esc(n.text||'');if(n.kind==='covers')return '🔁 '+esc(n.po||'')+' closed — this PO delivered';
   if(n.kind==='covok')return '🔁 keep both — '+esc(n.c||'');return '🧾 '+esc(n.text||'');}
 
-/* ===================== [V1.1.12 R106] PRODUCT DATA — SUPABASE (VASY) FIRST, MASTER SHEET BESIDE IT =====================
-   The Products tab is built every night from Supabase (products 1.3): names, codes, MRP, selling, GST %, HSN, unit, stock
-   and the cost from the LAST Vasy purchase bill. The master sheet is kept only to compare — its name / MRP / cost sit
-   beside the Vasy values and the sync lists every difference ("Check"). This screen shows them. */
+/* ===================== [V1.1.12 R106 → V1.1.14 R108] PRODUCT DATA — SUPABASE (VASY) ONLY =====================
+   The Products tab is built every night from Supabase: names, codes, MRP, selling, GST %, HSN, unit, stock and the cost
+   from the LAST Vasy purchase bill. [R108, products 1.5] the old Google master sheet is no longer read: its columns come
+   blank and the master comparison flags are gone. A tab written by an older sync (master values filled) still shows them. */
 var PROD_SYNC={};   // var: applyLiveData may run before this line is reached
 let PCK={flag:'',q:'',src:'',lim:300};
 const PCK_WARN=['old code','not in Vasy','name differs','MRP w differs','MRP wo differs','cost w differs','cost wo differs','no MRP in Vasy','inactive in Vasy'];
 function prodFlagsOf(p){return String((p&&p.check)||'').split(/\s*;\s*/).filter(Boolean);}
 function prodCheckChip(canon){const p=(typeof PRODUCTS!=='undefined')&&PRODUCTS.get(v11Canon(canon));const f=prodFlagsOf(p).filter(x=>PCK_WARN.includes(x));if(!f.length)return '';
-  return ` <span class="chip" style="font-size:.52rem;padding:0 5px;background:#B8893A;color:#fff;border-color:transparent;cursor:help" title="Vasy and the master sheet differ: ${esc(f.join(', '))} — Analyse › Product data check">⚠ ${f.length}</span>`;}
+  return ` <span class="chip" style="font-size:.52rem;padding:0 5px;background:#B8893A;color:#fff;border-color:transparent;cursor:help" title="Product data needs a look: ${esc(f.join(', '))} — Analyse › Product data check">⚠ ${f.length}</span>`;}
+function pckHasMaster(){let h=false;PRODUCTS.forEach(p=>{if(!h&&(p.mName||+p.mMrpG>0||+p.mMrpN>0||+p.mCostG>0||+p.mCostN>0||p.src==='Master'||p.src==='Supabase+Master'))h=true;});return h;}   // [R108] only an older sync
 function pckSet(k,v){PCK[k]=v;if(k!=='lim')PCK.lim=300;if(k==='q'){const el=document.getElementById('pck-body');if(el){el.innerHTML=pckBodyHTML();return;}}posRender();}
 function pckRows(){const toks=PCK.q?sTokens(PCK.q):null;const out=[];
   PRODUCTS.forEach((p,c)=>{const f=prodFlagsOf(p);
@@ -10748,14 +10749,15 @@ function pckRows(){const toks=PCK.q?sTokens(PCK.q):null;const out=[];
   return out.sort((a,b)=>b.f.filter(x=>PCK_WARN.includes(x)).length-a.f.filter(x=>PCK_WARN.includes(x)).length||String(a.p.name).localeCompare(String(b.p.name)));}
 function pckBodyHTML(){const R=pckRows();const two=(v,m,money,pct)=>{const f=x=>(x===''||x==null||!(+x>0))?'·':(money?INR2(+x):NUM(+x));const d=(+v>0&&+m>0&&Math.abs(v-m)/m>(pct||0.01));
     return `${f(v)}${+m>0?`<div class="small ${d?'':'muted'}" style="${d?'color:var(--non);font-weight:700':''}">master ${f(m)}</div>`:''}`;};
+  const sp=v=>(v===''||v==null||!(+v>0))?'·':INR2(+v);   // [R108] selling beside MRP
   const rows=R.slice(0,PCK.lim).map(({c,p,f})=>`<tr><td class="small"><b>${esc(p.name||'')}</b>${p.vasyCode?`<div class="small" style="color:#9A6212">old code — Vasy code <b class="mono">${esc(p.vasyCode)}</b></div>`:''}${p.mName&&prodNormName(p.mName)!==prodNormName(p.name)?`<div class="small" style="color:var(--non)">master: ${esc(p.mName)}</div>`:''}<div class="mono small muted">${esc(c)}${p.gstCode&&p.gstCode!==c?' · w '+esc(p.gstCode):''}${p.nonCode?' · wo '+esc(p.nonCode):''}</div></td>
-      <td class="r num">${two(p.gstMrp,p.mMrpG,true)}</td><td class="r num">${two(p.nonMrp,p.mMrpN,true)}</td>
+      <td class="r num">${two(p.gstMrp,p.mMrpG,true)}<div class="small muted">sell ${sp(p.gstSp)}</div></td><td class="r num">${two(p.nonMrp,p.mMrpN,true)}<div class="small muted">sell ${sp(p.nonSp)}</div></td>
       <td class="r num">${two(p.gstPrice,p.mCostG,true,0.05)}${p.costSrc?`<div class="small muted">${esc(p.costSrc)}</div>`:''}</td><td class="r num">${two(p.nonPrice,p.mCostN,true,0.05)}</td>
       <td class="r num">${p.stockW===''||p.stockW==null?'·':NUM(p.stockW)} / ${p.stockWo===''||p.stockWo==null?'·':NUM(p.stockWo)}</td>
       <td class="small mono">${esc(d8show(p.lastBuy)||'·')}</td><td class="small mono">${esc(p.hsn||'·')}</td>
-      <td class="small">${f.length?f.map(x=>`<span class="chip" style="font-size:.55rem;margin:1px;${PCK_WARN.includes(x)?'background:#B8893A;color:#fff;border-color:transparent':''}">${esc(x)}</span>`).join(''):'<span style="color:var(--ok)">✓ same</span>'}</td></tr>`).join('');
+      <td class="small">${f.length?f.map(x=>`<span class="chip" style="font-size:.55rem;margin:1px;${PCK_WARN.includes(x)?'background:#B8893A;color:#fff;border-color:transparent':''}">${esc(x)}</span>`).join(''):'<span style="color:var(--ok)">✓ ok</span>'}</td></tr>`).join('');
   return `<div class="small muted" style="margin:6px 0">${R.length} product(s)${R.length>PCK.lim?` · showing ${PCK.lim} — <a class="linky" onclick="pckSet('lim',${PCK.lim+500})">show more</a> or download Excel for all`:''}</div>
-    <div style="overflow:auto;max-height:62vh"><table class="sp-tbl"><thead><tr><th>Product (Vasy name)</th><th class="r">MRP w</th><th class="r">MRP wo</th><th class="r">Cost w</th><th class="r">Cost wo</th><th class="r">Stock w / wo</th><th>Last bought</th><th>HSN</th><th>Check</th></tr></thead>
+    <div style="overflow:auto;max-height:62vh"><table class="sp-tbl"><thead><tr><th>Product (Vasy name)</th><th class="r">MRP / selling w</th><th class="r">MRP / selling wo</th><th class="r">Cost w</th><th class="r">Cost wo</th><th class="r">Stock w / wo</th><th>Last bought</th><th>HSN</th><th>Check</th></tr></thead>
     <tbody>${rows||'<tr><td colspan="9" class="small muted">Nothing matches.</td></tr>'}</tbody></table></div>`;}
 function posProdCheck(){
   if(!PRODUCTS.size)return `<div class="card"><div class="empty">No products loaded — connect the live sheet first.</div></div>`;
@@ -10764,23 +10766,31 @@ function posProdCheck(){
   const anyW=all.filter(p=>prodFlagsOf(p).some(x=>PCK_WARN.includes(x))).length;
   const hasNew=all.some(p=>'check' in p&&(p.src||p.hsn||p.check||p.lastBuy||p.stockW!==''));
   const at=PROD_SYNC&&PROD_SYNC.at?new Date(PROD_SYNC.at):null,age=at&&!isNaN(at)?Math.floor((Date.now()-at.getTime())/86400000):null;
-  const sbOK=by('Supabase')+by('Supabase+Master')>0;
-  const warn=!sbOK?`<div class="small" style="color:var(--non);margin-top:6px"><b>⚠ The products are NOT coming from Supabase</b> — the sheet's product sync is using the master sheet only. Deploy products 1.3 (it uses Supabase by default) and run <b>syncProducts</b> once.</div>`
-    :!hasNew?`<div class="small" style="color:#9A6212;margin-top:6px">⚠ The sheet still has the old product sync (no stock / cost / comparison yet) — deploy products 1.3 and run <b>syncProducts</b> once.</div>`
+  const sbOK=by('Supabase')+by('Supabase+Master')>0,hasM=pckHasMaster(),failed=/^NOT synced/i.test(String((PROD_SYNC&&PROD_SYNC.source)||''));
+  const warn=failed?`<div class="small" style="color:var(--non);margin-top:6px"><b>⚠ The last product sync could not read Supabase</b> — the list below is the last good one (${esc(PROD_SYNC.source)}). Open the sheet › V1.1 Product Sync Report, or run <b>syncProducts</b> again.</div>`
+    :!sbOK?`<div class="small" style="color:var(--non);margin-top:6px"><b>⚠ The products are NOT coming from Supabase</b> — the sheet still has the old master-only sync. Deploy products 1.5 and run <b>syncProducts</b> once.</div>`
+    :!hasNew?`<div class="small" style="color:#9A6212;margin-top:6px">⚠ The sheet still has the old product sync (no stock / cost yet) — deploy products 1.5 and run <b>syncProducts</b> once.</div>`
+    :hasM?`<div class="small" style="color:#9A6212;margin-top:6px">⚠ The sheet's product sync still reads the old master sheet — deploy products 1.5 (V1.1.14) and run <b>syncProducts</b> once to stop that.</div>`
     :(age!=null&&age>2?`<div class="small" style="color:var(--non);margin-top:6px">⚠ Products were last synced ${age} days ago — the nightly sync is not running. Run <b>v11ProductSyncAt5am</b> once in the Apps Script.</div>`:'');
   const tile=(k,l,n,col)=>`<button class="${PCK.flag===k?'on':''}" onclick="pckSet('flag','${k}')" ${col?`style="${PCK.flag===k?'':'border-color:'+col}"`:''}>${esc(l)}<span class="n">${n}</span></button>`;
   return `<div class="card" style="margin-bottom:10px">
       <div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><b>Product data</b>
-        <span class="small muted">${NUM(all.length)} products · <b>${NUM(by('Supabase+Master'))}</b> in Vasy and master · <b>${NUM(by('Supabase'))}</b> only in Vasy · <b>${NUM(by('Master'))}</b> only in the master sheet</span>
+        <span class="small muted">${hasM?`${NUM(all.length)} products · <b>${NUM(by('Supabase+Master'))}</b> in Vasy and master · <b>${NUM(by('Supabase'))}</b> only in Vasy · <b>${NUM(by('Master'))}</b> only in the master sheet`
+          :`${NUM(all.length)} products from Vasy (Supabase) · <b>${NUM(fc['not in Vasy']||0)}</b> not in Vasy · <b>${NUM(fc['no purchase bill']||0)}</b> never bought since Apr 2024 (no cost)`}</span>
         <span style="flex:1"></span><span class="small muted">${at&&!isNaN(at)?'last sync '+esc(vtTs(at)):''}${PROD_SYNC&&PROD_SYNC.source?' · '+esc(PROD_SYNC.source):''}</span>
         <button class="btn ghost sm" onclick="pckExcel()">⬇ Excel</button></div>
       ${(()=>{const n=all.filter(p=>p.vasyCode).length;return n?`<div class="small" style="margin-top:6px;color:#9A6212"><b>${n} old product code(s)</b> are not in Vasy, but a product with the same name is. New POs should use the Vasy code — <a class="linky" onclick="pckSet('flag','old code')">see the clean-up list</a> (⬇ Excel to share it).</div>`:'';})()}
-      <div class="small muted" style="margin-top:4px">Vasy (Supabase) is the truth: name, MRP, selling, GST %, HSN, stock, and cost = the last Vasy purchase bill. The master sheet is shown beside it only to spot differences.</div>${warn}
-      <div class="qv" style="margin:8px 0 0">${tile('','All',all.length)}${tile('__any','⚠ Any difference',anyW,'#B8893A')}${PCK_WARN.concat(['not in master']).filter(k=>fc[k]).map(k=>tile(k,k,fc[k],PCK_WARN.includes(k)?'#B8893A':'')).join('')}</div>
+      <div class="small muted" style="margin-top:4px">Vasy (Supabase) is the only source: name, MRP, selling, GST %, HSN, stock, and cost = the last Vasy purchase bill (blank when never bought since Apr 2024). The old master sheet is no longer used. MRP / selling are the one rate Supabase gets for each code — Vasy's master rate and batch rates side by side is planned work (R109).</div>${warn}
+      <div class="qv" style="margin:8px 0 0">${tile('','All',all.length)}${tile('__any','⚠ Any difference',anyW,'#B8893A')}${PCK_WARN.concat(['no purchase bill','not in master']).filter(k=>fc[k]).map(k=>tile(k,k,fc[k],PCK_WARN.includes(k)?'#B8893A':'')).join('')}</div>
       <div class="filters" style="align-items:flex-end;margin-top:8px"><div class="f"><label>Search</label><input class="po-in" style="width:260px" placeholder="name / code / size (e.g. 30*40)" value="${esc(PCK.q)}" oninput="pckSet('q',this.value)"></div>
-        <div class="f"><label>Source</label><select class="po-in" onchange="pckSet('src',this.value)">${[['','All'],['Supabase+Master','Vasy + master'],['Supabase','Only in Vasy'],['Master','Only in master']].map(o=>`<option value="${o[0]}"${PCK.src===o[0]?' selected':''}>${o[1]}</option>`).join('')}</select></div></div></div>
+        ${hasM?`<div class="f"><label>Source</label><select class="po-in" onchange="pckSet('src',this.value)">${[['','All'],['Supabase+Master','Vasy + master'],['Supabase','Only in Vasy'],['Master','Only in master']].map(o=>`<option value="${o[0]}"${PCK.src===o[0]?' selected':''}>${o[1]}</option>`).join('')}</select></div>`:''}</div></div>
     <div class="card" id="pck-body">${pckBodyHTML()}</div>`;}
-function pckExcel(){const R=pckRows();const head=['Code','Vasy code (for an old code)','Name (Vasy)','Name (master)','w code','wo code','MRP w (Vasy)','MRP w (master)','MRP wo (Vasy)','MRP wo (master)','Selling w','Selling wo','Cost w','Cost wo','Cost source','Cost w (master)','Cost wo (master)','Stock w','Stock wo','Last bought','HSN','GST %','Unit','Brand','Category','Source','Check'];
+function pckExcel(){const R=pckRows();
+  if(!pckHasMaster()){   // [R108] Vasy only — no master columns
+    const head=['Code','Vasy code (for an old code)','Name (Vasy)','w code','wo code','MRP w','Selling w','MRP wo','Selling wo','Cost w','Cost wo','Cost source','Stock w','Stock wo','Last bought','HSN','GST %','Unit','Brand','Category','Sub-category','Check'];
+    const aoa=[head].concat(R.map(({c,p,f})=>[c,p.vasyCode||'',p.name,p.gstCode,p.nonCode,p.gstMrp||'',p.gstSp||'',p.nonMrp||'',p.nonSp||'',p.gstPrice||'',p.nonPrice||'',p.costSrc,p.stockW,p.stockWo,p.lastBuy,p.hsn,p.gstPct==null?'':p.gstPct,p.unit||'',p.brand||'',p.cat||'',p.subcat||'',f.join('; ')]));
+    dlXLSX([{name:'Product data check',aoa}],'VT_Product_Data_Check.xlsx');toast(R.length+' product(s) downloaded.');return;}
+  const head=['Code','Vasy code (for an old code)','Name (Vasy)','Name (master)','w code','wo code','MRP w (Vasy)','MRP w (master)','MRP wo (Vasy)','MRP wo (master)','Selling w','Selling wo','Cost w','Cost wo','Cost source','Cost w (master)','Cost wo (master)','Stock w','Stock wo','Last bought','HSN','GST %','Unit','Brand','Category','Source','Check'];
   const aoa=[head].concat(R.map(({c,p,f})=>[c,p.vasyCode||'',p.name,p.mName,p.gstCode,p.nonCode,p.gstMrp||'',p.mMrpG,p.nonMrp||'',p.mMrpN,p.gstSp||'',p.nonSp||'',p.gstPrice||'',p.nonPrice||'',p.costSrc,p.mCostG,p.mCostN,p.stockW,p.stockWo,p.lastBuy,p.hsn,p.gstPct==null?'':p.gstPct,p.unit||'',p.brand||'',p.cat||'',p.src,f.join('; ')]));
   dlXLSX([{name:'Product data check',aoa}],'VT_Product_Data_Check.xlsx');toast(R.length+' product(s) downloaded.');}
 
@@ -11992,7 +12002,7 @@ let NAV_CUR={g:'',k:''}, NAV_BUSY=false;
 function navItem(g,k){const G=NAV_G.find(x=>x.g===g);return G&&G.items.find(i=>i.k===k);}
 function navTitle(){const G=NAV_G.find(x=>x.g===NAV_CUR.g),it=navItem(NAV_CUR.g,NAV_CUR.k);if(!G||!it)return;
   const h=document.querySelector('#scr-pos h2.sect');if(h&&it.s==='pos'){
-    const sub={history:'closed POs — results, reasons, supplier scorecard, short products, monthly review',prodcheck:'every product from Supabase (Vasy), with the master sheet beside it — differences flagged',fixlist:'missing dates, numbers and prices — fix them before they slow the work down',dash:'POs at a glance — click a tile for the list',shipov:'shipments at a glance — click a tile for the list',billov:'bills at a glance — click a tile for the list',today:'everything waiting, in workflow order',askdad:'for the daily meeting — what to ask each supplier today · tick several to answer together',fucal:'next follow-ups, to-dos, promised dates and arrivals, day by day',supterms:'lead time and MOQ for each product × supplier',allpos:'open POs — send, chase, ship, close · closed POs are in Analyse › PO History',fund:'value of open POs — finance & purchase planning',history:'closed POs',analytics:'purchase analytics',goods:'what is still coming — no supplier, no rate'}[it.v]||'open POs only';
+    const sub={history:'closed POs — results, reasons, supplier scorecard, short products, monthly review',prodcheck:'every product from Supabase (Vasy) — old codes, missing MRP and products never bought flagged',fixlist:'missing dates, numbers and prices — fix them before they slow the work down',dash:'POs at a glance — click a tile for the list',shipov:'shipments at a glance — click a tile for the list',billov:'bills at a glance — click a tile for the list',today:'everything waiting, in workflow order',askdad:'for the daily meeting — what to ask each supplier today · tick several to answer together',fucal:'next follow-ups, to-dos, promised dates and arrivals, day by day',supterms:'lead time and MOQ for each product × supplier',allpos:'open POs — send, chase, ship, close · closed POs are in Analyse › PO History',fund:'value of open POs — finance & purchase planning',history:'closed POs',analytics:'purchase analytics',goods:'what is still coming — no supplier, no rate'}[it.v]||'open POs only';
     h.innerHTML=((G.g==='pos'||G.g==='today')?'':G.label.replace(/^\S+\s/,'')+' · ')+it.label+` <span class="sub">${sub}</span>`;}
   const hs=document.querySelector('#scr-ships h2.sect');if(hs&&it.s==='ships')hs.innerHTML=it.sv==='bills'
     ?'Bills <span class="sub">prepare before or after the goods arrive · Vasy MI and bill numbers · locked once a Vasy number is recorded</span>'

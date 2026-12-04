@@ -31,9 +31,21 @@
  * [V1.1.13 R100 · products 1.4] (Dec 2026) — "not in Vasy" now means no Vasy item for either code (sku_master-only codes
  *   included). Such a code is an "old code" when exactly one product with the same name IS in Vasy; that Vasy code goes in
  *   the new last column "Vasy Code". Analyse › Product data check › "old code" is the clean-up list.
+ *
+ * [V1.1.14 R108 · products 1.5] (Dec 2026) — the Google MASTER SHEET IS NO LONGER READ (owner, 4 Dec 2026: it has not been
+ *   updated for a long time; Supabase has every Vasy product). What changed:
+ *   • name / brand / category / unit: sku_master first, then Vasy (erp_snapshot). Sub-category only exists in sku_master.
+ *   • MRP / selling: Vasy only — no master fallback. MRP 0 / blank in Vasy → flag "no MRP in Vasy" (fix it in Vasy).
+ *   • cost: the last Vasy purchase bill only (bills start 1 Apr 2024). None → cost blank + info flag "no purchase bill".
+ *   • the 5 "Master ..." columns stay in the tab but are left blank; flags that compared with the master are gone
+ *     (not in master · name differs · MRP w/wo differs · cost w/wo differs).
+ *   • Supabase cannot be read → the Products tab is left as it was (never emptied), the report and Settings › Product
+ *     source say "NOT synced", and Last product sync is not moved, so the dashboard warns after 2 days.
+ *   Rates: Vasy keeps a MASTER rate and a BATCH rate (per purchase) for the same product. erp_snapshot gives ONE MRP and
+ *   ONE selling price per code — which of the two is still to be confirmed. Showing both is separate work (R109).
  */
 
-var PRODUCTS_V11_VERSION = 'products 1.4 (V1.1.13)';
+var PRODUCTS_V11_VERSION = 'products 1.5 (V1.1.14)';
 var PROD_REPORT_TAB = 'V1.1 Product Sync Report';
 
 function prodSbGetAll_(table, select, order) {
@@ -80,8 +92,12 @@ function syncProductsV11_() {
     sku = prodSbGetAll_('sku_master', 'parent_sku,product_name,category,sub_category,brand,uom,gst_item_code,nongst_item_code,active', 'parent_sku.asc');
     erp = prodSbGetAll_('erp_snapshot', 'item_code,product_name,data', 'item_code.asc');
   } catch (e) {
-    prodReport_(started, null, 'Supabase could not be read — used the master sheet only. ' + (e && e.message || e));
-    return syncProductsMasterOnly_();
+    // [V1.1.14 R108] no master fallback: keep the current Products tab exactly as it is, say so, never empty it
+    var msg = 'Supabase could not be read — the Products tab was NOT changed (still the last good list). ' + (e && e.message || e);
+    prodReport_(started, null, msg);
+    var ss0 = SpreadsheetApp.getActiveSpreadsheet(), st0 = ss0.getSheetByName(TABS.SET), sh0 = ss0.getSheetByName(TABS.PROD);
+    if (st0) st0.getRange('A7:B7').setValues([['Product source', 'NOT synced ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM HH:mm') + ' — Supabase could not be read (' + PRODUCTS_V11_VERSION + ')']]);
+    return sh0 ? Math.max(0, sh0.getLastRow() - 1) : 0;
   }
   // [R106] optional Supabase tables — the sync still runs without them
   var extraErr = [], stock = [], bills = [];
@@ -90,9 +106,7 @@ function syncProductsV11_() {
   var ST = {};
   stock.forEach(function (r) { var c = prodCanon_(r.item_code); if (c) ST[c] = { w: prodR3_(r.qty_w), wo: prodR3_(r.qty_wo) }; });
   var LC = prodLastCost_(bills);
-  var master = {};
-  var masterErr = '';
-  try { master = readMasterByCanon_(); } catch (e2) { masterErr = String(e2 && e2.message || e2); }
+  var master = {};   // [V1.1.14 R108] master sheet retired — always empty
 
   // erp by item code
   var E = {};
@@ -118,10 +132,9 @@ function syncProductsV11_() {
     var isNon = /\/\s*$/.test(code);
     if (isNon) { if (!p.nonCode) p.nonCode = code; } else { if (!p.gstCode) p.gstCode = code; }
   });
-  Object.keys(master).forEach(function (c) { var p = get(c); p.inMaster = true; });
 
-  var rows = [], rep = [], repTop = [], cNoMrp = 0, cBoth = 0, cSb = 0, cMa = 0, cDiff = 0, cPrice = 0, cFb = 0, cSpDiff = 0;
-  var FL = {}, cVasyCost = 0, cMasterCost = 0;   // [R106] flag counts
+  var rows = [], rep = [], repTop = [], cNoMrp = 0, cPrice = 0, cSpDiff = 0, cNotVasy = 0, cNoSub = 0;
+  var FL = {}, cVasyCost = 0, cNoCost = 0;   // [R106] flag counts
   // [R100] names of products that ARE in Vasy → their code (only when one product has that name)
   var VN = {};
   order.forEach(function (c) { var p = P[c]; var e1 = p.gstCode ? E[p.gstCode] : null, e2 = p.nonCode ? E[p.nonCode] : null; if (!e1 && !e2) return;
@@ -130,28 +143,26 @@ function syncProductsV11_() {
   order.forEach(function (c) {
     var p = P[c], m = master[c] || {};
     var eg = p.gstCode ? E[p.gstCode] : null, en = p.nonCode ? E[p.nonCode] : null;
-    var name = p.name || m.name || (eg && prodStripLane_(eg.name)) || (en && prodStripLane_(en.name)) || '';
+    var name = p.name || (eg && prodStripLane_(eg.name)) || (en && prodStripLane_(en.name)) || '';
     if (!name) return;
-    // Supabase (Vasy) is the truth; the master sheet is only a fallback so the upload file never gets a blank / 0 MRP
-    var mG = prodPos_(m.gstMrp), mN = prodPos_(m.nonMrp);
-    var gstMrp = (eg && eg.mrp !== '') ? eg.mrp : (mG !== '' ? mG : mN);
-    var nonMrp = (en && en.mrp !== '') ? en.mrp : (mN !== '' ? mN : mG);
-    if ((eg && eg.mrp === '' && gstMrp !== '') || (en && en.mrp === '' && nonMrp !== '') || (!eg && gstMrp !== '') || (!en && nonMrp !== '')) cFb++;
+    // [V1.1.14 R108] Vasy only — no master fallback (an MRP missing in Vasy is flagged, to be fixed in Vasy)
+    var gstMrp = (eg && eg.mrp !== '') ? eg.mrp : '';
+    var nonMrp = (en && en.mrp !== '') ? en.mrp : '';
     if ((eg && eg.mrp !== '' && eg.sp !== '' && Math.abs(eg.mrp - eg.sp) > 0.005) || (en && en.mrp !== '' && en.sp !== '' && Math.abs(en.mrp - en.sp) > 0.005)) cSpDiff++;
     var gstSp = (eg && eg.sp !== '') ? eg.sp : '';
     var nonSp = (en && en.sp !== '') ? en.sp : '';
     if (eg || en) cPrice++;
     var unit = p.unit || (eg && eg.unit) || (en && en.unit) || '';
     var tax = (eg && eg.tax !== '') ? eg.tax : '';
-    var src = (p.inSb && p.inMaster) ? 'Supabase+Master' : (p.inSb ? 'Supabase' : 'Master');
-    if (p.inSb && p.inMaster) cBoth++; else if (p.inSb) cSb++; else cMa++;
-    // [R106] cost: last Vasy purchase bill first, master only when Vasy has none
-    var gCode = p.gstCode || m.gstCode || '', nCode = p.nonCode || m.nonCode || '';
+    var src = 'Supabase';   // [V1.1.14 R108] the only source
+    if (!eg && !en) cNotVasy++;
+    if (!p.subcat) cNoSub++;
+    // [R106 → R108] cost: the last Vasy purchase bill only
+    var gCode = p.gstCode || '', nCode = p.nonCode || '';
     var lcG = (gCode && LC[gCode]) || (!nCode && LC[c]) || null, lcN = (nCode && LC[nCode]) || null;
-    var mCostG = (m.gstPrice === undefined ? '' : m.gstPrice), mCostN = (m.nonPrice === undefined ? '' : m.nonPrice);
-    var costG = lcG ? lcG.cost : mCostG, costN = lcN ? lcN.cost : mCostN;
-    var costSrc = (lcG || lcN) ? 'Vasy bill' : ((prodPos_(mCostG) !== '' || prodPos_(mCostN) !== '') ? 'Master' : '');
-    if (lcG || lcN) cVasyCost++; else if (costSrc === 'Master') cMasterCost++;
+    var costG = lcG ? lcG.cost : '', costN = lcN ? lcN.cost : '';
+    var costSrc = (lcG || lcN) ? 'Vasy bill' : '';
+    if (lcG || lcN) cVasyCost++; else if (eg || en) cNoCost++;
     var lastBuy = [lcG && lcG.date, lcN && lcN.date].filter(Boolean).sort().pop() || '';
     var hsn = (eg && eg.hsn) || (en && en.hsn) || '';
     var stk = ST[c] || {};
@@ -160,20 +171,17 @@ function syncProductsV11_() {
     var vasyCode = '';
     if (!eg && !en) { var tw = VN[prodNormName_(name)]; if (tw && tw !== c) { vasyCode = tw; flags.push('old code'); } }   // [R100]
     flags.forEach(function (f) { FL[f] = (FL[f] || 0) + 1; });
-    rows.push([c, name, p.brand || m.brand || (eg && eg.brand) || '', p.cat || m.cat || (eg && eg.cat) || '', p.subcat || m.subcat || '',
+    rows.push([c, name, p.brand || (eg && eg.brand) || (en && en.brand) || '', p.cat || (eg && eg.cat) || (en && en.cat) || '', p.subcat || '',
       gCode, costG, nCode, costN,
       gstMrp, nonMrp, gstSp, nonSp, unit, tax, src,
-      hsn, stk.w === undefined ? '' : stk.w, stk.wo === undefined ? '' : stk.wo, lastBuy, m.name || '',
-      (m.gstMrp === undefined ? '' : m.gstMrp), (m.nonMrp === undefined ? '' : m.nonMrp), mCostG, mCostN, flags.join('; '), upd, costSrc, vasyCode]);
-    // report lines
+      hsn, stk.w === undefined ? '' : stk.w, stk.wo === undefined ? '' : stk.wo, lastBuy, '',
+      '', '', '', '', flags.join('; '), upd, costSrc, vasyCode]);                          // [R108] Master columns left blank
+    // report lines — [R108] only what needs fixing in Vasy
     var note = '';
-    if (src === 'Master') note = 'only in the master sheet';
-    else if (src === 'Supabase') note = 'only in Supabase';
-    var mg = Number(m.gstMrp) || 0, vg = (eg && Number(eg.mrp)) || 0;
-    if (mg && vg && Math.abs(mg - vg) / vg > 0.01) { note = (note ? note + '; ' : '') + 'MRP w differs (master ' + mg + ' vs Vasy ' + vg + ')'; cDiff++; }
-    var noMrp = (eg || en) && gstMrp === '' && nonMrp === '';                       // [V1.1.6] in Vasy, but no MRP anywhere
-    if (noMrp) { cNoMrp++; note = 'NO MRP — Vasy has MRP 0 / blank and the master has none: set the MRP in Vasy' + (note ? '; ' + note : ''); }
-    if (note && rep.length < 6000) (noMrp ? repTop : rep).push([c, name, src, m.gstMrp === undefined ? '' : m.gstMrp, eg ? eg.mrp : '', m.nonMrp === undefined ? '' : m.nonMrp, en ? en.mrp : '', note]);
+    var noMrp = (eg || en) && gstMrp === '' && nonMrp === '';                       // [V1.1.6] in Vasy, but no MRP
+    if (noMrp) { cNoMrp++; note = 'NO MRP — Vasy has MRP 0 / blank: set the MRP in Vasy'; }
+    else if (!eg && !en) note = vasyCode ? 'old code — not in Vasy; use Vasy code ' + vasyCode : 'not in Vasy (only in the old sku_master list)';
+    if (note && rep.length < 6000) (noMrp ? repTop : rep).push([c, name, gCode, gstMrp, nCode, nonMrp, note]);
   });
 
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -187,11 +195,11 @@ function syncProductsV11_() {
   if (st) {
     st.getRange('A4:B4').setValues([['Last product sync', new Date()]]);
     st.getRange('A5:B5').setValues([['Products synced', rows.length]]);
-    st.getRange('A7:B7').setValues([['Product source', 'Supabase + master (' + PRODUCTS_V11_VERSION + ')']]);
+    st.getRange('A7:B7').setValues([['Product source', 'Supabase only (' + PRODUCTS_V11_VERSION + ')']]);
   }
-  prodReport_(started, { total: rows.length, both: cBoth, sbOnly: cSb, masterOnly: cMa, withVasyPrice: cPrice, mrpDiff: cDiff,
-    skuRows: sku.length, erpRows: erp.length, masterRows: Object.keys(master).length, masterErr: masterErr, fallback: cFb, spDiff: cSpDiff, noMrp: cNoMrp,
-    flags: FL, vasyCost: cVasyCost, masterCost: cMasterCost, stockRows: stock.length, billRows: bills.length, extraErr: extraErr.join(' | ') }, '', repTop.concat(rep));
+  prodReport_(started, { total: rows.length, notVasy: cNotVasy, withVasyPrice: cPrice, noSub: cNoSub,
+    skuRows: sku.length, erpRows: erp.length, spDiff: cSpDiff, noMrp: cNoMrp,
+    flags: FL, vasyCost: cVasyCost, noCost: cNoCost, stockRows: stock.length, billRows: bills.length, extraErr: extraErr.join(' | ') }, '', repTop.concat(rep));
   return rows.length;
 }
 
@@ -203,24 +211,23 @@ function prodReport_(started, s, err, rep) {
     var head = [['V1.1 Product Sync Report', PRODUCTS_V11_VERSION], ['Run at', started], ['Took (seconds)', Math.round((new Date() - started) / 1000)]];
     if (err) head.push(['RESULT', err]);
     if (s) {
-      head.push(['IN VASY BUT NO MRP ANYWHERE (fix in Vasy — listed first below)', s.noMrp], ['Products written', s.total], ['In Supabase AND master', s.both], ['Only in Supabase', s.sbOnly], ['Only in master sheet', s.masterOnly],
-        ['With a Vasy MRP / selling price', s.withVasyPrice], ['MRP filled from the master sheet (Vasy had none / 0)', s.fallback],
-        ['Vasy selling price differs from Vasy MRP', s.spDiff], ['MRP (w) differs master vs Vasy by more than 1%', s.mrpDiff],
-        ['Supabase sku_master rows', s.skuRows], ['Supabase erp_snapshot rows', s.erpRows], ['Master sheet products', s.masterRows]);
-      if (s.masterErr) head.push(['Master sheet problem', s.masterErr]);
+      head.push(['IN VASY BUT NO MRP (fix in Vasy — listed first below)', s.noMrp], ['Products written', s.total], ['Source', 'Supabase only — the old master sheet is not read (R108)'],
+        ['In Vasy (erp_snapshot)', s.withVasyPrice], ['Not in Vasy (old sku_master codes only)', s.notVasy],
+        ['Vasy selling price differs from Vasy MRP', s.spDiff], ['No sub-category (new products — Vasy has no sub-category)', s.noSub],
+        ['Supabase sku_master rows', s.skuRows], ['Supabase erp_snapshot rows', s.erpRows]);
       if (s.flags) {   // [R106]
-        head.push(['Cost from the last Vasy purchase bill', s.vasyCost], ['Cost from the master sheet (no Vasy bill)', s.masterCost],
+        head.push(['Cost from the last Vasy purchase bill', s.vasyCost], ['In Vasy, no purchase bill since 1 Apr 2024 (cost blank)', s.noCost],
           ['Supabase stock_live rows', s.stockRows], ['Supabase purchase_bill_data rows', s.billRows]);
         Object.keys(s.flags).sort().forEach(function (k) { head.push(['Check: ' + k, s.flags[k]]); });
         if (s.extraErr) head.push(['Optional tables not read', s.extraErr]);
       }
-      head.push(['Prices', 'MRP and Selling = incl GST (Vasy). Price = cost, excl GST: the last Vasy purchase bill, else the master sheet (column Cost Source).']);
+      head.push(['Prices', 'MRP and Selling = incl GST (Vasy). Price = cost, excl GST: the last Vasy purchase bill (blank when there is none).']);
     }
     sh.getRange(1, 1, head.length, 2).setValues(head);
     sh.getRange(1, 1, 1, 2).setFontWeight('bold');
     if (rep && rep.length) {
       var r0 = head.length + 2;
-      var h = ['Canonical Code', 'Product', 'Source', 'Master MRP w', 'Vasy MRP w (incl GST)', 'Master MRP wo', 'Vasy MRP wo', 'Note'];
+      var h = ['Canonical Code', 'Product', 'w code', 'Vasy MRP w (incl GST)', 'wo code', 'Vasy MRP wo', 'Note'];
       sh.getRange(r0, 1, 1, h.length).setValues([h]).setFontWeight('bold');
       sh.getRange(r0 + 1, 1, rep.length, h.length).setValues(rep);
     }
@@ -245,16 +252,11 @@ function prodLastCost_(bills) {
 }
 function prodNormName_(n) { return String(n || '').toUpperCase().replace(/\s*\/+\s*$/, '').replace(/[^A-Z0-9]+/g, ' ').trim(); }
 function prodDiff_(a, b, pct) { a = Number(a) || 0; b = Number(b) || 0; return a > 0 && b > 0 && Math.abs(a - b) / b > pct; }
-// [V1.1.12 R106] what differs between Vasy (Supabase) and the master sheet for one product
+// [V1.1.12 R106 → V1.1.14 R108] what needs a look for one product (the master-sheet comparisons are gone)
 function prodFlags_(p, m, eg, en, name, gstMrp, nonMrp, lcG, lcN) {
   var f = [];
-  if (!eg && !en) f.push('not in Vasy');                 // [R100] sku_master-only codes too (was: only master-only)
-  else if (!p.inMaster) f.push('not in master');
-  if (p.inSb && p.inMaster && m.name && prodNormName_(m.name) !== prodNormName_(name)) f.push('name differs');
-  if (prodDiff_(m.gstMrp, eg && eg.mrp, 0.01)) f.push('MRP w differs');
-  if (prodDiff_(m.nonMrp, en && en.mrp, 0.01)) f.push('MRP wo differs');
-  if (prodDiff_(m.gstPrice, lcG && lcG.cost, 0.05)) f.push('cost w differs');
-  if (prodDiff_(m.nonPrice, lcN && lcN.cost, 0.05)) f.push('cost wo differs');
+  if (!eg && !en) f.push('not in Vasy');                 // [R100] sku_master-only codes
+  else if (!lcG && !lcN) f.push('no purchase bill');     // [R108] info only: never bought since 1 Apr 2024 → cost blank
   if ((eg || en) && gstMrp === '' && nonMrp === '') f.push('no MRP in Vasy');
   if ((eg && eg.active === false) || (en && en.active === false)) f.push('inactive in Vasy');
   return f;

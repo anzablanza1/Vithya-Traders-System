@@ -13,7 +13,7 @@ with a fake Google Sheets (server) and a simulated browser (dashboard). Nothing 
 |---|---|
 | `server/harness.js` | Fake SpreadsheetApp / PropertiesService / LockService; loads the server files. Base for the others. |
 | `server/hconv.js` | `v11SelfTest` (42 checks) and `v11BillSelfTest` (54 checks) on the fake workbook. |
-| `server/hprod.js` | Product sync from Supabase with master-sheet fallback (`V11_PRODUCTS_SB`), report tab, fallback when Supabase is down. |
+| `server/hprod5.js` | [V1.1.14 R108] products 1.5: master sheet never opened, Vasy-only MRP and cost, flags, Supabase down → Products tab left unchanged. (`hprod.js`, the master-fallback test, was removed with the master sheet.) |
 | `server/hconv5.js` | Lot conversion dry run / apply / second apply / undo, PO-code correction, "correct product" refusal on a locked bill. |
 | `dashboard/t28.js` | Shipment entry PO picker, bill w/wo split, charges list, PO-builder unit + search. |
 | `dashboard/t29.js` | Product search (owner examples "r3h", "brf10npp"). |
@@ -36,3 +36,4 @@ The self-tests inside `ShipmentApi.gs` / `BillApi.gs` refuse to run on any workb
 | `server/hhist.js` (+ `server/hbase.js`) | Server 2.8: Operations PIN tier (needs the Management PIN), `history` route, "what changed" notes on shipment and bill edits. |
 | `dashboard/t43.js` | V1.1.9c: connection window over any screen, one save at a time, automatic retries, "not saved" window keeps the draft, connecting sends the waiting save. |
 | `server/hspeed.js` | Server 2.8: sheet reads / cells per save, the save reply equals a fresh read, the read cache is off after each request. |
+| `dashboard/t48.js` | [V1.1.14 R108] Product data check without the master sheet: summary, tiles, selling beside MRP, Excel columns, failed-sync warning, older sync still shown. |

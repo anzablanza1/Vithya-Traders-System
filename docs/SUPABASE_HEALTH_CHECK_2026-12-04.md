@@ -55,3 +55,10 @@ customer 360, receivables, invoices, sales, purchase, stock, latest cost, reconc
 - Also reported (warning): 5 helper functions without a fixed search_path (`vt_date`, `vt_doc_no`, `vt_month`, `vt_num`,
   `vt_party_name`) — low risk, fix together with the above in V2 clean-up.
 - The FTP-writing functions (`vt_ftp_replace_document*`) are callable by the service role only — fine.
+
+## Owner decisions — 4 Dec 2026 (afternoon)
+
+- The owner will review this report himself. **Restructuring Supabase is a V2 decision** and will be worked on with V2 (stale main-system tables, one-time analytics tables, sku_master refresh).
+- The security fix in `supabase/proposed/2026-12-04_lock_public_views.sql` is still **not applied** — it waits for an explicit owner OK.
+- Products: erp_snapshot has every Vasy product (14,240 codes), so the purchase sheet's connection to the old Google master sheet is removed (R108, V1.1.14 / products 1.5).
+- Vasy keeps a master rate and batch rates for the same product; Supabase today holds one MRP + one selling per code and no batch rates for most products. Showing both is separate work (R109).
