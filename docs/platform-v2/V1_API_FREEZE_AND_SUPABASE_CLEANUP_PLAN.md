@@ -1,6 +1,6 @@
 # V1 API freeze + Supabase cleanup — plan
 
-Date: 2026-12-06 | Status: **PROPOSED — nothing changed yet.** Register prefix `RX-` (continues `RAW_EXTRACTION_PLAN.md`).
+Date: 2026-12-06 | Status: **DONE 2026-12-07** (see Execution log at the end). Register prefix `RX-` (continues `RAW_EXTRACTION_PLAN.md`).
 
 ## Owner decisions (2026-12-06)
 - D-RX-F: stop every V1 Vasy API job **except one small nightly product + stock refresh** (keeps the live Purchase V1.1 dashboard correct).
@@ -66,3 +66,25 @@ RX-020 DONE: `whatIsLive()` output saved in `evidence/V1_BI_WHATISLIVE_2026-12-0
 - DROP: sales_ftp_gap; analytics tables (inventory_sku_analytics, inventory_sku_monthly_demand, purchase_sku_analytics, purchase_sku_supplier_analytics, sku_alias_map, analytics_refresh_log, analytics_data_quality_issue, ops_pipeline_snapshots, vt_product_source_staging); empty pre-V2 scaffolding (po_*, *_policy, purchase_request_lines, purchase_buyer_override, inventory_demand_exception_review, inventory_settings, data_sync_state); all 43 views; functions refresh_po_analytics, vt_party_name, vt_doc_no. No backup (owner decision); view SQL text saved to Git first.
 - KEEP: FTP tables + loader machinery; erp_snapshot, stock_live, sku_master; sales_history; small uploaded/manual tables (receipt_register, customer_ledger_snapshot, customer_invoice_outstanding, customer_opening_balance) and API masters (sales_invoice, customer_master, supplier_master) until V2 replaces them.
 - OPTION: trim sales_history to FY24-25 (API-2425) only — the other rows are FTP duplicates — then VACUUM FULL to release disk space.
+
+## Execution log — 2026-12-07 (owner-approved)
+Owner decisions: keep FY24-25 sales history, delete the rest of sales_history; delete receipt export and customer outstanding reports (can be re-downloaded from Vasy); no data backup; stock not used by the purchase dashboard → no stock refresh.
+
+- **RX-021 (owner, done):** V1 BI Apps Script triggers deleted except `refreshErpSnapshot` and `ftpFailoverCheck`. No `pullStock`. `stock_live` is now frozen at its 2026-12-06 03:04 IST values (V1.1 does not use stock). `ftpFailoverCheck` still pushes erp_snapshot nightly; if FTP is ever stale its API sales gap-fill will fail harmlessly because `sales_ftp_gap` no longer exists (logged in Automation_Log).
+- **RX-022 (done):** view/function SQL pointers + md5 fingerprints in `supabase/v1-archive/`.
+- **RX-024 (done):** migration `rx024_drop_v1_views_analytics_gapfill_reports` dropped all 43 views, functions refresh_po_analytics / vt_party_name / vt_doc_no, and 28 tables: sales_ftp_gap, inventory_sku_analytics, inventory_sku_monthly_demand, purchase_sku_analytics, purchase_sku_supplier_analytics, sku_alias_map, analytics_refresh_log, analytics_data_quality_issue, ops_pipeline_snapshots, vt_product_source_staging, po_receipt_lines, po_shipment_lines, po_receipts, po_shipments, po_lines, po_headers, po_audit, po_sku_analytics, purchase_request_lines, purchase_buyer_override, purchase_sku_policy, purchase_sku_supplier_policy, inventory_sku_policy, inventory_settings, inventory_demand_exception_review, receipt_register, customer_ledger_snapshot, customer_invoice_outstanding.
+- `DELETE FROM sales_history WHERE source <> 'API-2425'` (199,836 rows removed) then `VACUUM FULL sales_history`. Table comments on sales_history and sales_data updated.
+- Kept on purpose (small, not mentioned for deletion): customer_opening_balance (2 owner sign-offs), data_sync_state (unknown writer, empty), sales_invoice, customer_master, supplier_master.
+
+| | Before | After |
+|---|---|---|
+| Database size | 422 MB | **292 MB** (of 500 MB free) |
+| Tables | 52 | 24 |
+| Views | 43 | 0 |
+| Functions | 9 | 6 (vt_date, vt_num, vt_month, vt_ftp_replace_document, vt_ftp_replace_document_v2, rls_auto_enable) |
+| sales_history rows | 257,400 | 57,564 (FY24-25 only) |
+| sales_data / purchase_bill_data / erp_snapshot / stock_live / sku_master | 246,157 / 12,265 / 14,240 / 7,333 / 8,208 | unchanged |
+
+Full sales history for analysis = `sales_history` (Apr 2024–Mar 2025) + `sales_data` (Apr 2025 onward, FTP). Open item: voucher `VPOS2627/am0` (6 May 2026, Rs 5,221) existed only in the removed sheet copy — check in Vasy.
+
+- **RX-025 (pending):** after the next nightly run, confirm FTP load (vt_ftp_document_versions advances) and erp_snapshot loaded_at advances; owner opens the V1.1 dashboard to confirm products and costs show.
