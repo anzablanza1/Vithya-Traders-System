@@ -134,3 +134,11 @@ Options presented to owner (decision D-RX-F, OPEN):
 2. Stop everything except one daily product + stock refresh (~30 calls/day) so V1.1 stays current.
 3. Stop everything; refresh product/stock manually on demand.
 Before any trigger is removed: run `whatIsLive()` in the V1 BI project, commit its output to Git, then remove triggers so they can be reinstalled exactly.
+
+## 9. Storage decision and set-up (2026-12-07)
+- **D-RX-E — DECIDED:** raw store = **Neon free Postgres**, project `vt-raw-api` (owner-created). Reasons: separate from the live Supabase (FTP + V1.1 can never be filled up by the trial), same technology (Postgres) as the future app, Claude can read it through the Neon connector. Google Sheets is not used for the raw layer. Supabase free plan allows only one project for the owner; MongoDB rejected (second technology, data is relational).
+- Storage design: one row per API call in `raw.responses` with the exact reply text (`body`, lz4-compressed), request facts, `totalCount`, row count, sha256, HTTP/API status. Registry `raw.endpoints` (read-only allow-list, `read_only` can only be true), `raw.runs`, `raw.errors`. Retries are new attempts, never overwrites. JSON will be read through views later (no exploded copies).
+- **RX-030 DONE:** schema `raw` created in Neon (`platform-v2/raw-extract/sql/001_raw_schema.sql`).
+- **RX-031 DONE:** role `vt_extractor` (insert/select only; update on runs) — `sql/002_extractor_role.sql`.
+- Write path from Apps Script to Neon: Neon's HTTP SQL endpoint (used by the serverless driver). To be proven by the Stage 0 connection test before any Vasy call.
+- Supersedes §5 "independent spreadsheet file per dataset" and the CONTROL spreadsheet: registry, queue and logs live in Neon.
