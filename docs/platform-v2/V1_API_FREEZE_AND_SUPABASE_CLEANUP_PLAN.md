@@ -46,3 +46,23 @@ Date: 2026-12-06 | Status: **PROPOSED — nothing changed yet.** Register prefix
 
 ## Alternative if the owner prefers not to delete yet
 Keep everything; only stop the V1 API jobs. Space then grows ~0.5 MB/day (≈150 days of headroom). Drop `sales_history`/`sales_invoice`/`customer_master` only after V2 has re-pulled and verified the same periods from Vasy.
+
+## Update 2026-12-07 — owner: no backup; keep sales history; delete gap-fill sales, analytics tables and views
+RX-020 DONE: `whatIsLive()` output saved in `evidence/V1_BI_WHATISLIVE_2026-12-07.txt` (16 triggers).
+
+### Cross-check: sales_history vs FTP sales_data (read-only, by voucher number)
+- FTP `sales_data` now holds every month from **Apr 2025 to Dec 2026** (246k lines) — not a 14-day window.
+| sales_history source | vouchers | also in FTP | identical (lines + amount) | only in history |
+|---|---|---|---|---|
+| API-2425 (FY24-25) | 16,975 | 9 | 9 | **16,966 vouchers · 57,484 lines · Rs 2.98 Cr — exists nowhere else in Supabase** |
+| SHEET-2526 | 23,016 | 22,605 | 22,605 | 411 — all match FTP once leading zeros in the voucher no. are ignored (`VPOS2526/-299` = `VPOS2526/-00299`), Apr 1–8 2025 |
+| SHEET-2627 | 9,772 | 9,771 | 9,708 | 1 odd voucher `VPOS2627/am0` (6 May 2026, 15 lines, Rs 5,221) — check in Vasy |
+| API-AUGGAP / AUGGAP2 / FAILOVER | 1,583 | 1,583 | 1,577 | 0 |
+- Where the same voucher differs (69 vouchers), FTP is the later copy (bills edited after the sheet/API pull).
+- `sales_ftp_gap`: 6,162 vouchers (5 Sep – 4 Dec 2026), 6,160 also in FTP.
+- Conclusion: FY25-26 and FY26-27 rows in sales_history are duplicates of FTP; only FY24-25 (API-2425) is unique.
+
+### Revised proposal (awaiting owner yes)
+- DROP: sales_ftp_gap; analytics tables (inventory_sku_analytics, inventory_sku_monthly_demand, purchase_sku_analytics, purchase_sku_supplier_analytics, sku_alias_map, analytics_refresh_log, analytics_data_quality_issue, ops_pipeline_snapshots, vt_product_source_staging); empty pre-V2 scaffolding (po_*, *_policy, purchase_request_lines, purchase_buyer_override, inventory_demand_exception_review, inventory_settings, data_sync_state); all 43 views; functions refresh_po_analytics, vt_party_name, vt_doc_no. No backup (owner decision); view SQL text saved to Git first.
+- KEEP: FTP tables + loader machinery; erp_snapshot, stock_live, sku_master; sales_history; small uploaded/manual tables (receipt_register, customer_ledger_snapshot, customer_invoice_outstanding, customer_opening_balance) and API masters (sales_invoice, customer_master, supplier_master) until V2 replaces them.
+- OPTION: trim sales_history to FY24-25 (API-2425) only — the other rows are FTP duplicates — then VACUUM FULL to release disk space.

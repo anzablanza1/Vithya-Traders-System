@@ -1,0 +1,51 @@
+# Output of whatIsLive() in the V1 BI Apps Script project — run by owner 2026-12-07 00:07 IST
+# RX-020: recorded BEFORE any V1 trigger is removed, so triggers can be restored exactly.
+
+════════ WHICH CODE IS ACTUALLY RUNNING ════════
+   NEW  refreshSalesRecent   (the year-tab fix)
+   NEW  refreshInvoicesRecent   (the year-tab fix)
+   NEW  sautTargets_   (header fallback after a split)
+   NEW  flrNorm_   (punctuation-blind search)
+   NEW  flrSearch_   (token search)
+   NEW  buildProductAnalytics   (the honest cost flag)
+   OLD  ofcActions_   (the split action group)
+   OLD  buildPoStatus   (PO request reason)
+   NEW  pullCustomers   (page-size negotiation)
+
+── duplicate definitions ──
+      refreshSalesRecent: defined
+      refreshInvoicesRecent: defined
+      nightlyAnalytics: defined
+      installAllTriggers: defined
+      installSalesTriggers: defined
+      doGet: defined
+      each: missing
+
+── installed triggers (16, all CLOCK) ──
+   nightlyAnalytics
+   nightlyDetectCounts
+   refreshPurchaseRegister
+   refreshErpSnapshot
+   nightlyCustomers
+   rebuildDashData
+   nightlyStock
+   refreshInvoicesRecent
+   refreshCostCurrent
+   nightlyModels
+   rebuildBatchCost
+   nightlyRollup
+   pullStock            (every 30 min per livestock.js installLiveStockTrigger)
+   refreshSalesRecent
+   ftpFailoverCheck
+   nightlyInvoiceSync
+
+── sales tabs ──
+   Sales_Items_2526: 132,341 rows in VT_Sales_2526
+   Sales_Items_2627: 100,512 rows in VT_Sales_2627
+   Sales_Invoices_2526: 22,575 rows in VT_Sales_2526
+   Sales_Invoices_2627: 14,918 rows in VT_Sales_2627
+
+── Product_Analytics ──
+   columns 63; LOSS 56; CHECK COST 11; fix 3057, liquidate 74, order 147, reprice 34, review 1067, stop 1481, verify 9
+
+── read models ── floor 22, office 54, office_raw 65, pricing 68 cells; built 2026-12-06 23:54 IST
