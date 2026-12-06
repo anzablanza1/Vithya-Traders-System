@@ -101,7 +101,15 @@ Core extraction ≈ 1,300–1,500 calls ≈ 8–10 hours of API time at a safe p
 - Hard allow-list: the engine refuses any path not in the read list (no create/update/verify endpoints).
 - Each dataset spreadsheet tabs: `RAW_DATA`, `RAW_RESPONSE_INDEX`, `FIELD_SCHEMA`, `PULL_LOG`, `ERROR_LOG`.
 
-## 6. Owner decisions needed before Stage 0
+## 6. Owner decisions
+Recorded 2026-12-06 (owner answers):
+- **D-RX-A — DECIDED:** completely separate Apps Script project. Claude's recommendation, pending owner confirmation: ONE extractor project (bound to a CONTROL spreadsheet) that creates and writes all dataset spreadsheets — not one project per sheet, so pacing, queue, log and token live in one place.
+- **D-RX-B — DECIDED:** a NEW Vasy API token for extraction only. Note: public docs say the 429 limit is per IP, so a new token gives separate revocation/audit but may not give separate rate budget — test in Stage 1.
+- **D-RX-C — EXPLAINED, awaiting answer:** per-record lookups sampled only.
+- **D-RX-D — OPEN:** separate project does NOT separate (a) the Vasy rate limit (shared on Vasy's side) or (b) the Google account's daily trigger-runtime quota (per account, shared with V1 jobs if the same Google account runs it). Options: run under a different Google account, or cap extractor runtime per day.
+- **D-RX-E — OPEN (raised by owner):** Google Sheets is only the inspection view for this probe; the final V2 platform (fast app, not Sheets) is decided after data verification under O1. Pipeline stages kept separate: Extract → Raw store → Validate → Transform/staging → Core model → Serve (app). Owner asked whether something other than Sheets can hold the extraction: options are listed in the chat of 2026-12-06 and must be chosen before Stage 2.
+
+Original decision list:
 - D-RX-A: Run in a new standalone Apps Script project (recommended) — yes/no.
 - D-RX-B: Token — reuse the current token, or ask Vasy for a separate read-only token for extraction.
 - D-RX-C: Per-record lookups — sample only for now (recommended).
