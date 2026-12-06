@@ -1,6 +1,8 @@
 # V2 architecture probe — Vasy raw API extraction
 Date: 2026-12-06 | Status: discovery / handoff, not implemented
 
+> Recheck done 2026-12-06 (later session): V1 callers recovered and the plan written in `docs/platform-v2/RAW_EXTRACTION_PLAN.md` (PROPOSED, awaiting owner approval). Continue from that file.
+
 ## Owner decisions and scope
 - Read-only extraction ONLY. Do not create, update or delete any ERP data. POST report/list requests are allowed only when verified to be read-only.
 - Existing FTP → Hostinger → Supabase ingestion is working per owner; leave it untouched. Do not replace or merge production tables during the probe.

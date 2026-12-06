@@ -1,0 +1,111 @@
+# V2 Raw Vasy API Extraction — Recheck findings and plan
+
+Date: 2026-12-06 | Branch: `v2-development` | Status: **PROPOSED — awaiting owner approval. No code written, no API calls made.**
+Proposed codename: **Noyyal** (owner may change). Register prefix for this work: `RX-###`.
+
+Reads with: `docs/V2_API_ARCHITECTURE_PROBE_2026-12-06.md` (scope and owner decisions), `docs/ERP_INTEGRATION.md`, `docs/platform-v2/PRINCIPLES.md`.
+
+## 1. Scope (unchanged from the probe document)
+- Read-only. Only GET calls and POST report/list calls that are documented as reads.
+- Do not touch: Vasy data, the FTP → Hostinger → Supabase loader, production Supabase tables, the existing V1 Apps Script projects and their triggers.
+- Output: one independent Google spreadsheet file per dataset (split by FY / branch when large) plus the complete original JSON response text, stored separately. Sheets are inspection views; the JSON files are the lossless source.
+- No dedup, filtering, renaming, type coercion, joins or calculations.
+- Date scope: FY25-26 and FY26-27 to the pull date; FY24-25 sales only. Current full snapshots of masters and stock. All branches.
+- The final V2 database design stays OPEN (O1) until the extraction has been audited.
+
+## 2. Recheck findings (2026-12-06)
+
+### 2.1 Proven V1 callers recovered (source on this branch)
+| Dataset | V1 file | Method + path | Body / query | List key | Page | Pace used in V1 |
+|---|---|---|---|---|---|---|
+| Sales item register | `apps-script/Salesitems.js`, `salesapibackfill.js`, `sales automation.js`, `FTPfailover.js` | POST `/api/v1/report/sales-item-register/invoice` | `branch_list, from_date, to_date, limit, offset` (snake_case) | `response.salesItemRegisterData`, `response.totalCount` | 500 | 20 s, backoff 45/90/150 s |
+| Purchase item register | `apps-script/purchase register.js`, `purchaseprobe.js` | POST `/api/v1/report/purchase-item-register` | `dateFrom, dateTo, branchList:'', categoryIds…dueToDate:'', limit, offset` (camelCase) | `response.items`, `response.totalCount` | 500 | 30 s, backoff 60–300 s |
+| Sales invoice list | `apps-script/SalesInvoiceSync.js`, `salesorderlist.js` | POST `/api/v1/sales/get-all-sales-orders` | `branch_list, from_date, to_date, limit, offset` | `response.salesDataListDTOList` | **100** (500 rejected) | 20 s |
+| Products with inventory | `VasyApiPull.js`, `livestock.js` | GET `/api/v1/product/products-inventory` | `branchId, limit, offset[, fromDate, toDate]` | `response.items`, `response.totalCount` | 1000 | 13 s |
+| Product details | `automation.js`, `cost pull.js` | GET `/api/v1/product/details` | `productIds` (max **10** per call), branch | — verify | 10 ids | 13 s |
+| Branch list | `VasyApiPull.js` `discoverBranches()` | GET `/api/v1/branch` | — | `response[]` (`branchId`, `branchName`) | — | — |
+| Tax master | `VasyApiPull.js` `vpTestConnection()` | GET `/api/v1/master/tax` | — | `response[]` | — | — |
+| Customers | `customer master.js` | GET `/api/v1/customers` | `branch_id, limit, offset` | verify | ~50 | negotiated |
+| Sales by id | `receipts link.js`, `receivables model.js` | GET `/api/v1/sales/{id}` | — | incl. `receipt[]` | 1 | ~4/min |
+
+Common: base `https://api.vasyerp.com`, header `api-token`, token in Script Property `VASY_API_TOKEN`, `status:false` in a 200 reply is an error, dates ISO 8601 UTC.
+
+### 2.2 Things that differ from older docs (resolved by reading source / public docs)
+1. **Sales vs purchase body naming differs** — sales uses `branch_list/from_date/to_date`, purchase uses `branchList/dateFrom/dateTo`. Both proven.
+2. **Purchase V1 sends `branchList: ''` (all branches) and 2015→2030 dates.** The nightly `refreshPurchaseRegister` re-pulls the full history when its cursor is 0. V2 will use explicit FY windows and record branch per row.
+3. **Sales day windows:** the version verified "to the rupee" against the Vasy register is day-aligned `yyyy-MM-ddT00:00:00Z` → `yyyy-MM-ddT23:59:59Z` (`salesapibackfill.js`). `Salesitems.js` used `1st T00:00Z → next 1st T00:00Z`, which can overlap at month edges. V2 uses the verified pattern and tests the boundary.
+4. **Date-filter meaning is not the same everywhere** (must be tested, not assumed):
+   - Invoice list: `from_date` filters on when the record **changed** (`SalesInvoiceSync.js`: a 30-day pull returned 498 older invoices).
+   - Products-inventory: `ERP_INTEGRATION.md` says period; `VasyApiPull.js`/`automation.js` say product **edit date**. Conflict → test.
+   - Sales item register: behaves as sale-date period (matched the register by day). Confirm once.
+5. **Public docs (docs.vasyerp.com/llms.txt) list 41 entries = 33 read + 8 write/verify**, matching the probe document. Order Status is a read (GET `/api/v1/sales/order-status/{salesId}?branch_id=`) but is meant for API-created orders — sample only.
+6. **Rate limit per public docs is "more than 5 requests from one IP" → 429, retry after 60 s.** Apps Script calls leave from shared Google IPs, so our budget is shared with the live V1 jobs and possibly others. Conservative pacing (≥ 20 s) and backoff are mandatory.
+7. **Live V1 load on the same token:** `pullStock` every 30 min (≈ 14 calls each), nightly chain 01:00–06:30 and 22:00–23:30 (`docs/ERP_INTEGRATION.md`, `apps-script/WHAT_IS_LIVE.txt`). `WHAT_IS_LIVE.txt` is undated → confirm with `whatIsLive()` before the first run.
+8. **Second branch:** project memory records branch `31373` as the CRI entity; not in Git. Confirm with `/api/v1/branch`.
+9. **Customers list bug:** the first ~600 records are unreachable through paging (learnings). Recovery path exists (`customer recovery backfill.js`, contact by id). Record, do not "fix" in this phase.
+10. **V1 kept only selected columns** (sales 29 of ~53, purchase 43, products 22). V2 must store every field.
+
+### 2.3 Technical risks for "lossless"
+- `JSON.parse` loses integers above 2^53 and the null / missing / "" distinction once written to a cell → the raw response text file is the source of truth; sheet projection documents this.
+- Sheets limits: 10M cells per file, 50,000 characters per cell → split files by FY/branch; long nested JSON in a cell gets a pointer to the raw file instead of being cut.
+- Formula / date coercion in Sheets → write with the Sheets API `valueInputOption: RAW`, never `setValues`.
+- Apps Script: ~30 min per manual run, shorter for triggers → resumable checkpoints after the raw file is saved.
+
+## 3. Volume estimate (to be replaced by real counts in Stage 1)
+| Group | Approx. calls | Notes |
+|---|---|---|
+| Masters (branch, dept, category, sub-cat, brand, sub-brand, tax, charges, users, country/state/city, transporters, suppliers, recipes) | 20–60 | some depend on parent IDs |
+| Customers | ~40 | + paging-bug check |
+| Products list / products-inventory / variant list / stock summary | 50–150 | per branch |
+| Sales item register FY24-25…FY26-27 | ~600 | ~300k lines |
+| Purchase register FY25-26…FY26-27 | ~60–100 | count first |
+| Invoice list | ~450 | 100 per page |
+| Stock transfer, consumption-production | small | probably empty |
+| **Per-record lookups** (sales by id, product details, variant details, contact by id/mobile) | **1,400 – 40,000+** | **sample only until owner decides** |
+
+Core extraction ≈ 1,300–1,500 calls ≈ 8–10 hours of API time at a safe pace, spread over several sessions.
+
+## 4. Plan (each stage needs owner go-ahead before the next)
+
+**Stage 0 — Set-up (owner + Claude, no API calls)**
+- RX-001: new standalone Apps Script project "VT Raw Extract (Noyyal)" — separate from every V1 project.
+- RX-002: Script Properties in that project only: `VASY_BASE_URL`, `VASY_API_TOKEN` (owner types it in; never in chat or Git), output Drive folder id.
+- RX-003: one Drive folder `VT_V2_RAW` (owner-only), with sub-folders per dataset; a `CONTROL` spreadsheet (Registry, Queue, Run log, Completeness).
+- RX-004: run the existing `whatIsLive()` in the V1 project (read-only) to confirm current triggers; pick our run windows away from them.
+
+**Stage 1 — Discovery sample (≈ 40–60 calls, read-only)**
+- RX-010: branch list → confirm all branch IDs.
+- RX-011: one small call per endpoint (limit 1–5) for all 33 read entries: HTTP status, `status/message/code`, top-level keys, list key, `totalCount`, field names/types, empty vs error. Raw reply saved.
+- RX-012: date-semantics tests (sales register day boundary; invoice list change-date; products-inventory date meaning; stock summary period) on tiny windows.
+- RX-013: limits — product details batch size, customers page size, products page size.
+- Output: `ENDPOINT_CATALOGUE` committed to Git (no data, no token) + a sample report for the owner.
+
+**Stage 2 — Masters and snapshots (≈ 150–250 calls)**
+- Full pull of every master list, customers, suppliers, products list, products-inventory, variant list, stock summary — per branch. One file per dataset.
+
+**Stage 3 — Transaction registers (≈ 1,100–1,200 calls, resumable over several sessions)**
+- Purchase register by FY and branch, sales item register by FY/month and branch, invoice list, stock transfer, consumption-production.
+- Files split per FY (and per branch if needed). Page coverage checked: sum of rows = `totalCount` for every window.
+
+**Stage 4 — Audit (no API calls)**
+- Completeness report per dataset; field schema per dataset; independent comparison with FTP tables in Supabase (read-only queries) — findings only, nothing changed.
+
+**Stage 5 — Owner decisions** on per-record lookups (sales by id for `receipt[]`, product details batch history) and on the V2 storage design (O1).
+
+## 5. Extractor design (one engine, not 33 scripts)
+- Endpoint registry (JSON in the CONTROL sheet): name, method, path, param template, list key, page size, dependency, enabled flag, allow-listed as read.
+- Queue of work units: endpoint × branch × date window × offset.
+- Per call: save raw response text to Drive **first** → then write the sheet projection → then checkpoint. Log run id, endpoint, branch, window, sanitised params, offset, HTTP code, row count, SHA-256 of the body, file id, status.
+- Paging ends only when rows reached `totalCount` **and** an empty/short page is seen; any mismatch is logged as an error, never skipped.
+- Pace ≥ 20 s between calls, 429 backoff 60/120/180/240/300 s, stop cleanly and resume later.
+- Hard allow-list: the engine refuses any path not in the read list (no create/update/verify endpoints).
+- Each dataset spreadsheet tabs: `RAW_DATA`, `RAW_RESPONSE_INDEX`, `FIELD_SCHEMA`, `PULL_LOG`, `ERROR_LOG`.
+
+## 6. Owner decisions needed before Stage 0
+- D-RX-A: Run in a new standalone Apps Script project (recommended) — yes/no.
+- D-RX-B: Token — reuse the current token, or ask Vasy for a separate read-only token for extraction.
+- D-RX-C: Per-record lookups — sample only for now (recommended).
+- D-RX-D: Run windows — daytime 07:00–21:30 between `pullStock` runs (recommended), or nights only.
+
+## 7. Git recording
+Code: `platform-v2/raw-extract/` (Apps Script source). Docs: this file, `ENDPOINT_CATALOGUE.md`, `RAW_EXTRACTION_LOG.md` (RX register, one line per run/decision). Commit after each stage; no data, tokens or response bodies in Git.
