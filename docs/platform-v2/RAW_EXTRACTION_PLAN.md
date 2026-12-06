@@ -117,3 +117,20 @@ Original decision list:
 
 ## 7. Git recording
 Code: `platform-v2/raw-extract/` (Apps Script source). Docs: this file, `ENDPOINT_CATALOGUE.md`, `RAW_EXTRACTION_LOG.md` (RX register, one line per run/decision). Commit after each stage; no data, tokens or response bodies in Git.
+
+## 8. Owner request: freeze V1 and stop all V1 Vasy API calls (2026-12-06) — RECHECK
+Owner statement: the only live dashboard is Purchase Intelligence V1.1, and it uses the purchase register from Supabase (FTP).
+
+Verified from `purchase-v1.1-transition` source (`purchase-intelligence-v1.1/apps-script/`) and a read-only Supabase query:
+- V1.1 makes **no direct Vasy API calls** (no `vasyerp` / `api-token` in its server or frontend).
+- V1.1 reads four Supabase tables: `purchase_bill_data` (FTP — confirmed), `sku_master` (static, 8,208 rows), **`erp_snapshot`** and **`stock_live`**.
+- `erp_snapshot` (14,240 rows, source API, last load 2026-12-06 03:04 IST) and `stock_live` (7,333 rows, source API, last load 2026-12-06 03:04 IST) are **filled by the V1 BI Apps Script API jobs** (`refreshErpSnapshot` + `pullStock` → sheets → pushed by `FTPfailover.js` at 03:00).
+- `sales_invoice` (41,547 rows, last load 2026-12-06 04:30 IST) is API-only (`nightlyInvoiceSync`); invoices are not on FTP. Receivables views depend on it.
+
+Consequence if every V1 API trigger is stopped: V1.1 keeps working, but product names/MRP/selling/GST/HSN (erp_snapshot) and stock (stock_live) freeze at the last load; products created in Vasy afterwards will not appear from erp_snapshot; invoice/receivable data stops updating; FTP-outage failover stops. Purchase register cost stays current (FTP).
+
+Options presented to owner (decision D-RX-F, OPEN):
+1. Stop everything; accept frozen product/stock data in V1.1 until V2 supplies it.
+2. Stop everything except one daily product + stock refresh (~30 calls/day) so V1.1 stays current.
+3. Stop everything; refresh product/stock manually on demand.
+Before any trigger is removed: run `whatIsLive()` in the V1 BI project, commit its output to Git, then remove triggers so they can be reinstalled exactly.
