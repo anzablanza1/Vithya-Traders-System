@@ -142,3 +142,10 @@ Before any trigger is removed: run `whatIsLive()` in the V1 BI project, commit i
 - **RX-031 DONE:** role `vt_extractor` (insert/select only; update on runs) — `sql/002_extractor_role.sql`.
 - Write path from Apps Script to Neon: Neon's HTTP SQL endpoint (used by the serverless driver). To be proven by the Stage 0 connection test before any Vasy call.
 - Supersedes §5 "independent spreadsheet file per dataset" and the CONTROL spreadsheet: registry, queue and logs live in Neon.
+
+## 10. Runner decision and connectivity test (2026-12-07)
+- **D-RX-G — DECIDED:** runner = **Neon Function `vtextract`** on project vt-raw-api, branch production. Claude deploys/updates it through the Neon connector; source in `platform-v2/raw-extract/function/`. Apps Script not used. GitHub Actions rejected (not reachable from Claude's tools; repo was public). Hostinger not touched.
+- Function talks to Postgres over Neon's HTTP SQL endpoint (no bundled driver → ~1 KB deployments). `DATABASE_URL` is injected by Neon (owner role). `vt_extractor` role is currently unused.
+- **RX-032 DONE — connectivity test** (`/ping`, deployment 1, 2026-12-07 00:54 IST): DB read/write OK; `GET https://api.vasyerp.com/api/v1/branch` without token → HTTP 400 "Bad Request" in 230 ms (server reachable from Neon); egress IP **18.142.99.112** (AWS Singapore). Logged in `raw.diagnostics`.
+- **RX-033 DONE:** `secure.settings` (owner-only) holds `RUN_KEY` (guards the function URL) and will hold `VASY_API_TOKEN`, entered by the owner in the Neon SQL Editor. Claude never reads the token value.
+- Repo visibility: found **public** on 2026-12-07; owner approved making it private; Claude's GitHub proxy refuses settings changes, so the owner changes it in GitHub Settings.
