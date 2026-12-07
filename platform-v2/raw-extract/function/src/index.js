@@ -9,7 +9,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { waitUntil } from '@neon/functions';
 import { sql } from './db.js';
 
-const VERSION = 'noyyal-0.3.2-runner';
+const VERSION = 'noyyal-0.4-paging-tick';
 const VASY_BASE = 'https://api.vasyerp.com';
 const MIN_GAP_MS = 20000;            // >= 20 s between Vasy calls (proven safe pace in V1)
 const RUN_BUDGET_MS = 12.5 * 60000;  // stop starting new calls after 12.5 min (hard limit 15 min)
@@ -72,10 +72,11 @@ async function runStage(stage, runId) {
   const token = await setting('VASY_API_TOKEN');
   let calls = 0, stopReason = 'queue empty';
   if (!token) stopReason = 'no VASY_API_TOKEN';
+  if ((await setting('EXTRACT_PAUSED')) === '1') return finish(runId, 0, 'paused by EXTRACT_PAUSED', 'stopped');
   while (token) {
     if (Date.now() - started > RUN_BUDGET_MS) { stopReason = 'time budget reached'; break; }
     const next = await sql(
-      `select q.id, q.endpoint, q.method, q.path, q.query, q.body, q.attempts, e.path_pattern, e.method as reg_method, e.enabled, e.read_only
+      `select q.id, q.stage, q.endpoint, q.method, q.path, q.query, q.body, q.attempts, q.paginate, e.path_pattern, e.method as reg_method, e.enabled, e.read_only
          from raw.queue q join raw.endpoints e using (endpoint)
         where q.stage = $1 and q.status = 'pending' order by q.id limit 1`, [stage]);
     if (!next.length) break;
@@ -134,7 +135,9 @@ async function runStage(stage, runId) {
     const status = ok ? 'done' : (itemAttempt >= MAX_ATTEMPTS || (r.http >= 400 && r.http < 500) ? 'error' : 'pending');
     await sql('update raw.queue set attempts=$2, last_http=$3, response_id=$4, status=$5, done_at=case when $5 in (\'done\',\'error\') then now() else null end where id=$1',
       [it.id, itemAttempt, r.http, respId, status]);
+    if (ok && it.paginate) await enqueueNextPage(it, a);
     await sql('update raw.runs set calls=$2 where run_id=$1', [runId, calls]);
+    if ((await setting('EXTRACT_PAUSED')) === '1') { stopReason = 'paused by EXTRACT_PAUSED'; break; }
   }
   await sql("update raw.runs set finished_at=now(), calls=$2, status=$3, notes=$4 where run_id=$1",
     [runId, calls, stopReason.startsWith('HTTP 429') || stopReason === 'time budget reached' ? 'stopped' : (token ? 'completed' : 'failed'), stopReason]);
@@ -145,6 +148,40 @@ function pick(it, keys) {
   return null;
 }
 function num(v) { return v == null || isNaN(Number(v)) ? null : Number(v); }
+
+
+// ---------- paging: after a full page, queue the next offset (same stage, same request otherwise) ----------
+async function enqueueNextPage(it, a) {
+  const src = it.paginate === 'body' ? (it.body || {}) : (it.query || {});
+  const limit = Number(src.limit), offset = Number(src.offset || 0);
+  if (!limit || a.row_count == null || a.row_count < limit) return;          // short or empty page = last page
+  const next = offset + limit;
+  if (a.total_count != null && next >= a.total_count) return;               // Vasy's own total reached
+  const q2 = it.paginate === 'query' ? { ...it.query, offset: next } : it.query;
+  const b2 = it.paginate === 'body' ? { ...it.body, offset: next } : it.body;
+  await sql(`insert into raw.queue(stage, endpoint, method, path, query, body, paginate, parent_id, note)
+             select $1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8,'auto next page offset '||$9
+             where not exists (select 1 from raw.queue where stage=$1 and endpoint=$2 and path=$4 and query=$5::jsonb and body is not distinct from $6::jsonb)`,
+    [it.stage, it.endpoint, it.method, it.path, JSON.stringify(q2), b2 == null ? null : JSON.stringify(b2), it.paginate, it.id, String(next)]);
+}
+
+async function finish(runId, calls, note, status) {
+  await sql('update raw.runs set finished_at=now(), calls=$2, status=$3, notes=$4 where run_id=$1', [runId, calls, status, note]);
+}
+
+// ---------- scheduled tick: pick the oldest stage with pending work; quiet 01:00-03:30 IST ----------
+function inQuietWindowIST(d = new Date()) {
+  const ist = new Date(d.getTime() + 330 * 60000);
+  const m = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  return m >= 60 && m < 210;
+}
+async function tick() {
+  if (inQuietWindowIST()) return { skipped: 'quiet window 01:00-03:30 IST (V1 jobs share the token)' };
+  if ((await setting('EXTRACT_PAUSED')) === '1') return { skipped: 'EXTRACT_PAUSED=1' };
+  const s = await sql("select stage from raw.queue where status='pending' order by id limit 1");
+  if (!s.length) return { skipped: 'queue empty' };
+  return await startRun(s[0].stage);
+}
 
 async function startRun(stage) {
   const busy = await sql("select run_id from raw.runs where status='running' and started_at > now() - interval '16 minutes' limit 1");
@@ -195,6 +232,10 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === '/') return new Response('VT raw extract (Noyyal) ' + VERSION);
+    if (url.pathname === '/tick' && request.method === 'POST') {
+      if (!request.headers.get('x-neon-trigger-invocation-id')) return new Response('forbidden', { status: 403 });
+      try { return Response.json(await tick()); } catch (e) { return Response.json({ error: errText(e) }, { status: 500 }); }
+    }
     const runKey = await setting('RUN_KEY');
     if (!runKey || url.searchParams.get('key') !== runKey) return new Response('forbidden', { status: 403 });
     try {

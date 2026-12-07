@@ -63,3 +63,15 @@ Branches: **21024 "Vithya Traders_Main branch"**, **31373 "Vithya Traders-cri"**
 - Slow calls: productlist 24 s, sales_list 15 s, product_details 9 s, stock_summary 8 s, consumption report 504 timeout once (60 s).
 - One invoice from `sales_by_id` is about 23 KB (sales + salesItems + receipt + additionalCharge), so the full invoice-detail pull is heavy (see D-RX-C).
 - Storage: 47 replies = 284 KB of body text, stored in 224 KB (lz4 compression working).
+
+## Page-size limits found in Stage 2 (not in Vasy's docs)
+| endpoint | page size tried | Vasy answer | used |
+|---|---|---|---|
+| category | 500 | HTTP 200, `status:false` "Limit cannot be greater than 100" | 100 |
+| productlist | 500 | HTTP 200, `status:false` "Limit cannot be greater than 100" | 100 |
+| products | 200 | HTTP 400 " Issue in Request Headers for limit and offset " | 100 |
+| products_inventory | 1000 | OK (V1 proven) | 1000 |
+| stock_summary | 500 | OK (docs max 500) | 500 |
+| suppliers | 100 | OK | 100 |
+| customers | 50 | OK | 50 |
+Note: a `status:false` reply comes with HTTP 200, so the engine treats `status:false` as an error, not as data.
