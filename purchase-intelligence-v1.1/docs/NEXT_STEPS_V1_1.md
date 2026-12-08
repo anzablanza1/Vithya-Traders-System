@@ -1,6 +1,6 @@
 # Purchase Intelligence V1.1 — status, decisions and to-do list
 
-Last updated: **8 Dec 2026**. This is the one page that says what is pending and who does it.
+Last updated: **8 Dec 2026 (night)**. This is the one page that says what is pending and who does it.
 A new chat: read `START_HERE_V1_1.md`, then this page. R-numbers are in `OWNER_REQUEST_REGISTER_V1_1.md`.
 
 ## 1. Exact status
@@ -17,6 +17,7 @@ A new chat: read `START_HERE_V1_1.md`, then this page. R-numbers are in `OWNER_R
 
 ## 2. Decisions already taken (do not ask again)
 
+- Product data (R110, 8 Dec): the Products tab holds only Vasy codes; old codes are mapped (Old Code Map) and shown as "Vasy code — was <old code>"; PO sheets are not rewritten; one frozen backup of the old list; no one else uses the old master sheet; Step 2 approved (purchase sheet may read the V2 store read-only).
 - Supabase / Vasy is the product truth. The Google master sheet is **no longer read** (R108, 4 Dec). Products never bought since 1 Apr 2024 have no cost (typed in the PO); MRP 0 in Vasy shows "no MRP in Vasy".
 - Restructuring Supabase (stale main-system tables, one-time analytics tables, refreshing sku_master) is a **V2 decision** (owner, 4 Dec).
 - Close a PO: Cancelled = nothing shipped · Closed short = some came. Blocked while goods are in transit, arrived goods are not on a bill, or a bill is not done in Vasy — Management can override with a note.
@@ -31,11 +32,12 @@ A new chat: read `START_HERE_V1_1.md`, then this page. R-numbers are in `OWNER_R
 |---|---|---|
 | D1 | **R107** — lock the 41 Supabase views that anyone with the public key can read (sales, customers, receivables, costs, stock)? | Fix ready: `supabase/proposed/2026-12-04_lock_public_views.sql`. No current script uses the public key, so nothing should break. Say "yes, lock the views" to apply, or "V2" to wait. |
 | D2 | **R100** — make the old product codes (listed in Analyse › Product data check › "old code") inactive in Supabase now, or leave it for V2? | Changes Supabase data → needs an explicit OK. |
-| D4 | **R110** — product data from Vasy codes only: D1 option A/B/C · D2 backup · D3 sub-category · D4 old PO codes · D5 who else uses the master sheet | Plan: `plans/R110_PRODUCT_DATA_PLAN.md` (8 Dec 2026). |
 | D3 | **R109** — scope of "show master rate and batch rates side by side": which screens (Product data check · bill MRP / selling fill · By product · PO Builder)? All batches or only batches still in stock? | Plan first, then build. See §5. |
 
 ## 4. Owner to-do list (your side)
 
+0. **Put V1.1.15 live** (R110): paste Code + ProductsApi, run syncProducts once, test on the trial deployment, then staff deployment + dashboard file to every PC; send the version number.
+0. **Paste the R110 step 2 request into the V2 chat** (`plans/R110_STEP2_REQUEST_FOR_V2.md`).
 1. **Send the staff deployment version number** of the V1.1.14 deployment (Deploy → Manage deployments → staff deployment shows "Version N"). If V1.1.14 was only tested on the trial deployment, update the staff deployment: Edit → New version → Deploy, and give every PC the new dashboard file.
 2. Make sure **syncProducts** was run once after pasting products 1.5 (Analyse › Product data check should say "products from Vasy (Supabase)" and Settings › Product source "Supabase only (products 1.5 …)").
 3. Optional: delete Script Property **`V11_PRODUCTS_SB`** (no longer read).
@@ -47,7 +49,7 @@ A new chat: read `START_HERE_V1_1.md`, then this page. R-numbers are in `OWNER_R
 
 ## 5. Build-side to-do list (Claude / developer), in order
 
-0. **R110** — product data from Vasy codes only, after the owner's D1–D5 (plan ready, 8 Dec 2026).
+0. **R110** — V1.1.15 + products 2.0 built and tested (8 Dec 2026), waiting for the owner's LIVE check. Step 2 (sub-category + batch rates for every product) is requested from the V2 chat: `plans/R110_STEP2_REQUEST_FOR_V2.md`; after V2 delivers, a V1.1 release reads it from Neon (read-only).
 1. **R101 (C6)** — closed POs older than 6 months load only when PO History is opened, so the dashboard starts faster. Approved 14 Oct. Needs an Apps Script change (data reply without old closed PO docs + a new route to fetch them) and a dashboard change. Plan → build → tests → deliver.
 2. **R109** — after D3 and Vasy's answers: plan the batch-rate source (new nightly Supabase table — needs the owner's OK), then the Products tab / dashboard showing master rate + batch rates. Findings so far are in the R109 register row.
 3. **R107 / R100** — only after D1 / D2 say yes: apply in Supabase, commit the SQL under `supabase/` with documentation.

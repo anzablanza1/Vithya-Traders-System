@@ -49,6 +49,7 @@ V1.1.1 onwards were tested in simulation first, then on a separate trial deploym
 The full, current list (owner to-dos, decisions needed, build order) is in **`NEXT_STEPS_V1_1.md`**. In short (4 Dec 2026):
 
 - LIVE: V1.1.14 (contains V1.1.10–V1.1.13). Owner to send the staff deployment version number.
+- Built and tested, waiting for LIVE check: V1.1.15 + products 2.0 (R110 — Vasy codes only, Old Code Map, frozen backup, sub-category step 1). Step 2 requested from V2.
 - Decisions needed: R107 lock public Supabase views · R100 make old codes inactive · R109 scope (master vs batch rates).
 - Next builds: R101 (old closed POs loaded on demand) → R109 (after the owner's answers) → R41 → V1.1-06 Goods Check with rejections → V1.1-07 Vasy validation → V1.1-08 / 09.
 - Supabase restructuring is a V2 decision (owner, 4 Dec 2026).

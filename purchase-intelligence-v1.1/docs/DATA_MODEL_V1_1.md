@@ -89,6 +89,21 @@ Columns A–P unchanged in position. Appended: Q HSN · R Stock w · S Stock wo 
 
 Column AC **Vasy Code**: for a product that has no Vasy item for either code ("not in Vasy") and whose name matches exactly one
 product that IS in Vasy, the code of that Vasy product; Check then includes "old code". Blank otherwise.
+## V1.1.15 — Products tab (products 2.0, R110): Vasy codes only
+
+- One row per Vasy canonical code (erp_snapshot w + wo pair). Old codes from the old master sheet / sku_master are NOT rows.
+- 31 columns: the 29 of products 1.5 + **AD Department** (Vasy) + **AE Subcategory From** (Vasy bill · Vasy export · old list · blank).
+- E Subcategory: latest Vasy purchase bill (purchase_bill_data.sub_category) → Vasy product export (product_data) → old sku_master
+  value, only for codes still in Vasy → blank. "-" counts as blank.
+- P Source = "Vasy". AC Vasy Code and U–Y Master columns are blank.
+- Check flags: no purchase bill (info) · no MRP in Vasy · inactive in Vasy · no sub-category (info).
+- Tab **"Old Code Map"** (built once, then frozen; `rebuildOldCodeMap` rebuilds it by hand): Old Code · Old w code · Old wo code ·
+  Old product name · Vasy Code (same normalised name, only when exactly one Vasy product has it) · Vasy product name · Note.
+  Sent to the dashboard as `productSync.oldCodes = [[old, vasy, oldName], …]`.
+- Tab **"Products backup 2026-12"**: frozen copy of the Products tab as it was before products 2.0 (Script Property
+  `V11_PROD_BACKUP_DONE` = when it was taken).
+- PO Tracking / PO docs keep their original codes; the dashboard maps old codes to the Vasy code for display, prices and upload.
+
 ## V1.1.14 — Products tab (products 1.5, R108): the Google master sheet is retired
 
 - The product sync reads **only Supabase** (sku_master, erp_snapshot, stock_live, purchase_bill_data). The old master sheet (`1fVUY4Jinmlov…`, gid 2046213878) is no longer opened; `V11_PRODUCTS_SB` is no longer read.

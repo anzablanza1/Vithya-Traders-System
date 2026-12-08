@@ -3,6 +3,9 @@
  * ───────────────────────────────────────────
  * VERSION:  VT-PO v9 "Thamirabarani"   (2026-07)
  * CHANGELOG (newest first):
+ *   V1.1.15 R110 (2026-12) - products 2.0: the Products tab holds ONLY Vasy codes. Two columns appended (Department,
+ *                Subcategory From). The one-time "Old Code Map" tab (old code → Vasy code) travels to the dashboard inside
+ *                productSync.oldCodes (readProductSyncInfo_), so LiveApi does not change.
  *   V1.1.14 R108 (2026-12) - the old Google master sheet is NO LONGER READ. Products come only from
  *                Supabase (ProductsApi.gs, products 1.5). Removed: MASTER_ID / MASTER_GID / MASTER_MAP,
  *                readMasterByCanon_(), syncProductsMasterOnly_() and the V11_PRODUCTS_SB switch.
@@ -48,7 +51,8 @@ var PROD_HEADERS = ['Canonical Code', 'Product Name', 'Brand', 'Category', 'Subc
   // [V1.1.12 R106 · products 1.3] appended — older readers keep working on the first 16 columns
   'HSN', 'Stock w', 'Stock wo', 'Last Purchase', 'Master Name', 'Master MRP w', 'Master MRP wo',     // [V1.1.14 R108] the 5 Master columns
   'Master Cost w', 'Master Cost wo', 'Check', 'Vasy Updated', 'Cost Source',                         // stay but are left BLANK (master sheet retired)
-  'Vasy Code'];                                                                           // [V1.1.13 R100 · products 1.4] for an old code: the Vasy code with the same name
+  'Vasy Code',                                                                            // [V1.1.13 R100 · products 1.4] (blank from products 2.0 — old codes are in the Old Code Map tab)
+  'Department', 'Subcategory From'];                                                      // [V1.1.15 R110 · products 2.0] Vasy department · where the sub-category came from
 
 var DEFAULT_STATUSES = ['Pending', 'Product Received', 'PO Created', 'Delete Requested'];
 
@@ -143,7 +147,9 @@ function readProductSyncInfo_() {
   try { var st = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TABS.SET); if (!st) return {};
     var v = st.getRange(4, 1, 4, 2).getValues();
     var at = v[0][1];
-    return { at: (at instanceof Date) ? at.toISOString() : String(at || ''), count: v[1][1], source: String(v[3][1] || '') };
+    var info = { at: (at instanceof Date) ? at.toISOString() : String(at || ''), count: v[1][1], source: String(v[3][1] || '') };
+    if (typeof readOldCodeMap_ === 'function') info.oldCodes = readOldCodeMap_();   // [V1.1.15 R110] [[old, vasy, name], …]
+    return info;
   } catch (e) { return {}; }
 }
 function getProducts() {
@@ -179,7 +185,9 @@ function getProducts() {
       check: nc > 25 ? String(vals[i][25] == null ? '' : vals[i][25]).trim() : '',
       vasyUpd: nc > 26 ? prodDate_(vals[i][26]) : '',
       costSrc: nc > 27 ? String(vals[i][27] == null ? '' : vals[i][27]).trim() : '',
-      vasyCode: nc > 28 ? String(vals[i][28] == null ? '' : vals[i][28]).trim() : ''   // [R100]
+      vasyCode: nc > 28 ? String(vals[i][28] == null ? '' : vals[i][28]).trim() : '',  // [R100]
+      department: nc > 29 ? String(vals[i][29] == null ? '' : vals[i][29]).trim() : '',  // [V1.1.15 R110]
+      subcatSrc: nc > 30 ? String(vals[i][30] == null ? '' : vals[i][30]).trim() : ''
     });
   }
   return out;

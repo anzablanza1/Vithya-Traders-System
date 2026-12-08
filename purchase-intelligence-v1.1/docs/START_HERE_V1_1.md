@@ -49,6 +49,7 @@ Script Properties (values never in Git): `VT_API_TOKEN`, `VT_SB_KEY`, `VT_PIN_SA
 
 - LIVE (owner confirmed 4 Dec 2026): **V1.1.14 · server 2.10 · products 1.5** — contains V1.1.10 (R95–R97), V1.1.11 (R98 close with a result and a reason), V1.1.12 (R102–R106), V1.1.13 (R99 PO History, C3, C4, R100, 16 reasons), V1.1.14 (R108: the Google master sheet is no longer read). Staff deployment version number not reported yet.
 - Products: Supabase only (sku_master + erp_snapshot + stock_live + purchase_bill_data). Script Property `V11_PRODUCTS_SB` is no longer read.
+- Built, waiting for the owner's LIVE check (8 Dec 2026): **V1.1.15 + products 2.0** (R110) — Products tab = Vasy codes only, tabs "Old Code Map" and "Products backup 2026-12", sub-category step 1. Step 2 requested from V2 (`plans/R110_STEP2_REQUEST_FOR_V2.md`).
 - Supabase status: `../../docs/SUPABASE_HEALTH_CHECK_2026-12-04.md` (security fix prepared, not applied). Supabase restructuring = V2.
 - Script Properties on LIVE: `VT_API_TOKEN`, `VT_SB_KEY`, PIN hashes, `VT_PIN_OPS`. Never copy their values into Git.
 - Pending work, decisions and both to-do lists: **`NEXT_STEPS_V1_1.md`**. Next free request number: **R111**.

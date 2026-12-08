@@ -541,6 +541,34 @@ No production change is complete until this log is updated.
 
 **V2 learning** — a closed PO is a fact table row (result, reason, fill, lateness, value missed); supplier performance should be computed once on the server and shared by every screen.
 
+### <<LIVE_DATE_1115>> — V1.1.15 + products 2.0 — R110 product data from Vasy codes only (one product, one code)
+
+**Requirement** — owner 8 Dec 2026: redo the product data — drop the old codes from the old master sheet, use only Supabase data (cost, MRP, selling), keep a backup; a product search showed one product as 2 products with 2 codes. Decisions: option A (Products tab rebuilt from Supabase), frozen one-time backup, show the Vasy code with "was <old code>" (display only), no one else uses the master sheet, sub-category kept current (step 1 now, step 2 via V2).
+
+**Checked first (8 Dec, read-only)** — LIVE Products tab: 8,440 products, 1,076 old codes Vasy no longer has, 524 of them with a same-name Vasy product (the duplicates). PO Tracking: 1,163 lines — 21 with an old code (13 with a Vasy twin), 55 with temporary new-product codes. Sub-category: Vasy bills 2,044 · old list 3,341 (99.5% agree with Vasy bills) · any 3,431 of 7,364 Vasy products. Vasy's bulk product lists have no sub-category; only purchase bills and the per-product "product details" call carry it.
+
+**Files changed**
+- `apps-script/ProductsApi.js` (**products 2.0**): one row per Vasy canonical code from erp_snapshot (name, brand, category, department, unit, GST %, HSN, MRP, selling, stock, last-bill cost); Source "Vasy"; sku_master is read only for the sub-category fallback and the one-time Old Code Map; sub-category = latest Vasy bill → Vasy export (product_data) → old list (codes still in Vasy); flags: no purchase bill (info) · no MRP in Vasy · inactive in Vasy · no sub-category (info); `prodSubcats_`, `prodBackupOnce_` (tab "Products backup 2026-12", Script Property `V11_PROD_BACKUP_DONE`), `prodOldCodeMapOnce_` (tab "Old Code Map", frozen once written), `readOldCodeMap_`, `rebuildOldCodeMap` (manual); report rewritten; `prodFlags_` removed.
+- `apps-script/Code.js`: `PROD_HEADERS` + Department, Subcategory From (31 columns); `getProducts` returns department, subcatSrc; `readProductSyncInfo_` adds `oldCodes` (so LiveApi is unchanged — server stays 2.10).
+- `frontend/VT_Purchase_Intelligence_V1_1.html` (chip "V1.1.15 · Vaigai"): `OLDMAP`, `prodAttachOldMap` (PRODUCTS.get(old code) → the Vasy product; has / forEach unchanged so searches list Vasy codes only), `oldCodeOf`, `codeHTML` ("BG04VTF was OLDBG"; "not in Vasy" tag) on PO builder, PO window, PO detail, PO edit (old code read-only), shipment / bill / fund lines; `prodTwin` answers from the map first (prices and the Vasy upload use the Vasy code); By product merges an old code into its Vasy product ("was …"); Product data check: department › category › sub-category (source), tiles "no sub-category" and "Old codes → Vasy" (with PO-line counts, Excel), warning when the sheet still has the old list.
+- Tests: `tests/server/hprod6.js` (new, 20 checks), `tests/dashboard/t49.js` (new, 20 checks); `hprod4.js`, `hprod5.js` removed (old codes as products); `run_all.sh`, `tests/README.md`.
+- Docs: `docs/plans/R110_PRODUCT_DATA_PLAN.md`, `docs/plans/R110_STEP2_REQUEST_FOR_V2.md`; `patches/v1.1.15/`.
+
+**Data / Sheet / API changes** — Products tab: ≈7,364 rows (Vasy codes only), 31 columns (AD Department, AE Subcategory From); P Source "Vasy"; AC Vasy Code and U–Y Master columns blank. New tabs: "Products backup 2026-12" (frozen copy of the old list, taken once), "Old Code Map" (old code → Vasy code, built once; `rebuildOldCodeMap` rebuilds it by hand). Settings B7 "Vasy codes only (products 2.0 …)". Data reply: `productSync.oldCodes`. No Supabase change.
+
+**Backward-compatibility impact** — PO sheets are not rewritten: old codes stay in PO Tracking; the dashboard shows and prices them as the Vasy product. An older dashboard on products 2.0 still works (old PO lines then show their old code without a product match). V1.1.15 on products 1.5 shows a "deploy products 2.0" warning. The request form offers only Vasy codes.
+
+**Deployment** — <<NEW_VERSION_1115>> (Apps Script: Code + ProductsApi, run syncProducts once; dashboard file to every PC).
+
+**Tests performed** — hprod6 (only Vasy codes; 31 columns; sub-category priority and "-" ignored; department; wo-only product; per-lane cost; flags; master columns blank; backup once; Old Code Map once and frozen; oldCodes in productSync; getProducts; report; sku_master down; rebuildOldCodeMap; Supabase down → unchanged). t49 (only Vasy codes in PRODUCTS; get(old) → Vasy product; codeHTML; prodPriceCode / prodUpCode; By product merge; By product and PO window show "was"; Product data check summary, banner, tiles, sub-category line, Old codes list + Excel, product Excel columns; older-sync warning). Full `run_all.sh`.
+- LIVE checks: <<LIVE_CHECKS_1115>>
+
+**Result** — <<RESULT_1115>>
+
+**Known issues** — about 3,900 Vasy products still have no sub-category until step 2 (V2 product-details pull). 8 PO lines carry an old code with no Vasy product (tagged "not in Vasy"). MRP / selling are still one rate per code (R109).
+
+**V2 learning** — product identity must be the Vasy item code; legacy codes need an explicit map, not a second product row. Sub-category and batch rates come only from Vasy's per-product details call.
+
 ### 4 Dec 2026 — V1.1.14 + products 1.5 — R108 master sheet connection removed (Supabase / Vasy only)
 
 **Requirement** — owner 4 Dec 2026: "if Supabase has the full product data then we can remove the master sheet connection (the master sheet in Google Sheets has not been updated in a very long time)". Also recorded, as separate work: show Vasy's master rate and batch rates together (R109). Supabase restructuring is a V2 decision (R107).

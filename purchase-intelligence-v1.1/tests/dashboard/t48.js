@@ -1,4 +1,4 @@
-// V1.1.14: R108 Product data check with the master sheet retired (products 1.5: Supabase only, master columns blank)
+// V1.1.14: R108 (version-aware from V1.1.15) Product data check with the master sheet retired (products 1.5: Supabase only, master columns blank)
 const fs=require('fs');const {JSDOM,VirtualConsole}=require('jsdom');
 const html=fs.readFileSync(process.argv[2]||'VT_Purchase_Intelligence_V1_1.html','utf8').replace(/<script[^>]*src=[^>]*><\/script>/g,'');
 const vc=new VirtualConsole();const errs=[];vc.on('jsdomError',e=>errs.push(String(e.message||e)));
@@ -13,13 +13,13 @@ const w=dom.window;setTimeout(async()=>{const ev=c=>w.eval(c);const out=[];const
     {code:'GONE9',name:'ONLY IN OLD SKU LIST',gstCode:'GONE9',source:'Supabase',check:'not in Vasy',costSrc:''}],
    productSync:{at:new Date().toISOString(),count:4,source:'Supabase only (products 1.5 (V1.1.14))'},requests:[],tracking:[],poMeta:[],shipments:[],shipAllocs:[],bills:[],billLines:[]});
   VT_MODE='mgmt';acApply();`);
- ok('version chip V1.1.14',/V1\.1\.14 · Vaigai/.test(ev(`document.querySelector('.nav-ver').textContent`)));
+ ok('version chip V1.1.14 or later',/V1\.1\.(1[4-9]|[2-9]\d) · Vaigai/.test(ev(`document.querySelector('.nav-ver').textContent`)));
  ok('no master values → pckHasMaster() false',ev(`pckHasMaster()`)===false);
  ev(`navGo('analyse','prodcheck')`);await wait(10);const pc=ev(`document.getElementById('pos-list').textContent`).replace(/\s+/g,' ');
  ok('summary: from Vasy · 1 not in Vasy · 2 never bought',/4 products from Vasy \(Supabase\) · 1 not in Vasy · 2 never bought since Apr 2024/.test(pc));
  ok('says the master sheet is no longer used + R109 note',/old master sheet is no longer used/.test(pc)&&/R109/.test(pc));
  ok('no master wording in counts, no Source filter',!/only in the master sheet/.test(pc)&&!ev(`[...document.querySelectorAll('#pos-list label')].some(l=>l.textContent==='Source')`));
- ok('no warning (Supabase only, synced today)',!/⚠ The/.test(pc));
+ ok('no warning (Supabase only, synced today) — from V1.1.15 only the "still has the old codes" note',!/⚠ The/.test(pc.replace(/⚠ The product list still has the old codes[^.]*\./,'')));
  ok('tiles: no purchase bill (info), no MRP in Vasy, not in Vasy',/no purchase bill2/.test(pc)&&/no MRP in Vasy1/.test(pc)&&/not in Vasy1/.test(pc));
  const body=ev(`document.getElementById('pck-body').textContent`).replace(/\s+/g,' ').replace(/₹\s?/g,'');
  ok('selling shown beside MRP (sell 24.34 / 22.26)',/sell 24\.34/.test(body)&&/sell 22\.26/.test(body));
@@ -34,5 +34,5 @@ const w=dom.window;setTimeout(async()=>{const ev=c=>w.eval(c);const out=[];const
  // an older sync (master values filled) still shows the master view + asks to deploy 1.5
  ev(`PROD_SYNC={at:new Date().toISOString(),source:'Supabase + master (products 1.4 (V1.1.13))'};const p=PRODUCTS.get('SLV1');p.mName='OLD NAME';p.mMrpG=27;p.src='Supabase+Master';posRender()`);
  const pc2=ev(`document.getElementById('pos-list').textContent`).replace(/\s+/g,' ');
- ok('older sync: master counts + Source filter + "deploy products 1.5" warning',/in Vasy and master/.test(pc2)&&/deploy products 1\.5/.test(pc2)&&ev(`[...document.querySelectorAll('#pos-list label')].some(l=>l.textContent==='Source')`));
+ ok('older sync: master counts + Source filter + "deploy products 1.5" warning',/in Vasy and master/.test(pc2)&&/deploy products (1\.5|2\.0)/.test(pc2)&&ev(`[...document.querySelectorAll('#pos-list label')].some(l=>l.textContent==='Source')`));
  console.log('errors',errs.slice(0,5));const bad=out.filter(x=>!x[1]).length;console.log(bad?bad+' FAILED':'ALL PASS');process.exit(0);},1500);

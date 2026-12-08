@@ -1,6 +1,6 @@
 # R110 — Product data from Vasy codes only (plan, 8 Dec 2026)
 
-Status: **📝 plan — owner decided D1, D2, D4, D5 (8 Dec 2026); D3 sub-category plan proposed below, waiting for the final OK. Nothing built.**
+Status: **🧪 built as V1.1.15 + products 2.0 (step 1), 8 Dec 2026 — waiting for the owner's LIVE check. Owner: "Go. Step 2 - yes" (8 Dec, 22:32). Step 2: `R110_STEP2_REQUEST_FOR_V2.md`.**
 
 ## Owner request (8 Dec 2026)
 "Redo the product data. Ditch the old codes derived from the master sheet and use only the data in Supabase, with the cost,

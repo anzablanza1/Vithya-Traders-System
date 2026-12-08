@@ -689,7 +689,7 @@ html[data-theme="dark"] .live-conn{background:#23201c}
     </span>
 
     <span class="nav-right"><span class="vtq"><input id="vt-q" placeholder="🔍 PO · SH · BL · LR · product  ( / )" autocomplete="off" oninput="vtQRun(this.value)" onfocus="vtQRun(this.value)" onkeydown="vtQKey(event)" onblur="setTimeout(()=>{const b=document.getElementById('vt-qr');if(b)b.style.display='none';},200)"><div id="vt-qr" class="vtq-r" style="display:none"></div></span><span id="mode-chip" class="mode-chip ops" title="Your current access level">Operations</span>
-    <span class="nav-ver" title="Purchase Intelligence V1.1 — transitional upgrade (multi-PO shipments + bills)">V1.1.14 · Vaigai</span></span>
+    <span class="nav-ver" title="Purchase Intelligence V1.1 — transitional upgrade (multi-PO shipments + bills)">V1.1.15 · Vaigai</span></span>
   </nav>
   <nav id="subnav" style="display:none"></nav>
 </header>
@@ -3206,8 +3206,9 @@ function applyLiveData(d){
   (d.products||[]).forEach(p=>{const code=String(p.code||'').trim().replace(/\/+$/,'');const o=code&&PRODUCTS.get(code);if(!o)return;
     const n=v=>(v===''||v==null||isNaN(+v))?'':+v;
     Object.assign(o,{src:String(p.source||''),hsn:String(p.hsn||''),stockW:n(p.stockW),stockWo:n(p.stockWo),lastBuy:String(p.lastBuy||''),mName:String(p.mName||''),
-      mMrpG:n(p.mMrpG),mMrpN:n(p.mMrpN),mCostG:n(p.mCostG),mCostN:n(p.mCostN),check:String(p.check||''),vasyUpd:String(p.vasyUpd||''),costSrc:String(p.costSrc||''),vasyCode:String(p.vasyCode||'').trim()});});
+      mMrpG:n(p.mMrpG),mMrpN:n(p.mMrpN),mCostG:n(p.mCostG),mCostN:n(p.mCostN),check:String(p.check||''),vasyUpd:String(p.vasyUpd||''),costSrc:String(p.costSrc||''),vasyCode:String(p.vasyCode||'').trim(),department:String(p.department||'').trim(),subcatSrc:String(p.subcatSrc||'').trim()});});
   PROD_SYNC=d.productSync||{};
+  prodAttachOldMap();   // [V1.1.15 R110]
   // requests
   REQ=[];let idx=0;
   (d.requests||[]).forEach(r=>{
@@ -4284,7 +4285,7 @@ function poRenderCondensed(){
     for(const l of rows){const it=ITEMS.get(l.code);
       const _m=(typeof PRODUCTS!=='undefined')&&PRODUCTS.get(String(l.code||'').replace(/\/+$/,''));const disp=laneNameStr(it?it.disp:((_m&&_m.name)||l.newName||l.code),l.lane);const cat=it?it.cat:((_m&&_m.cat)||'(no category)');
       html+=`<div class="po-cond-row"><span>${it?`<a class="linky" onclick="showItem('${esc(l.code)}')">${esc(disp)}</a>`:esc(disp)} <span class="muted small">${esc(cat)}</span></span>
-       <span class="mono small">${esc(laneCodeStr(l.code,l.lane))} <span class="chip ${l.lane==='g'?'gst':'non'}">${l.lane==='g'?'G':'N'}</span></span>
+       <span class="mono small">${codeHTML(l.code,l.lane)} <span class="chip ${l.lane==='g'?'gst':'non'}">${l.lane==='g'?'G':'N'}</span></span>
        <span class="small">${esc(l.supplier||'—')}</span><span class="r num">${NUM(l.qty)}</span><span class="r num">${INR2(l.price)}</span></div>`;
     }
   }
@@ -5720,7 +5721,7 @@ function shipOpen(id,lotId,only){if(v11Guard(id,lotId))return;
     const rate=ex?ex.rate:poCostFor(l.code,p.lane,l.price);const ret=ex?(ex.ret||0):0;
     return sep+`<tr data-i="${i}" style="${M.closed?'opacity:.72':''}"><td class="r num small muted">${_sn++}</td><td class="small">${esc(prodName(l.code,l.name))}
        ${M.closed?'<span class="chip ok" style="font-size:.52rem">closed</span>':''}
-       <div class="mono small muted">${esc(laneCodeStr(l.code,p.lane))}</div></td>
+       <div class="mono small muted">${codeHTML(l.code,p.lane)}</div></td>
      <td class="r num">${NUM(l.qty)}</td><td class="r num">${NUM(shipped)}</td>
      <td class="r num ${M.closed?'':'muted'}">${M.closed?'<span class="chip ok" style="font-size:.52rem">0</span>':NUM(pend)}</td>
      <td class="r"><input class="po-in" type="number" min="0" id="rv-q-${i}" value="${v}" style="width:62px" placeholder="0" title="quantity in THIS lot — over the pending shows as excess" oninput="lotRecalc()"></td>
@@ -5935,7 +5936,7 @@ function splitRender(){
       :(n>0?'<span class="chip non" style="font-size:.55rem">wo only</span>'
       :'<span class="chip warn" style="font-size:.55rem">not allocated</span>'));
     return `<tr data-ix="${ix}"><td class="r num small muted" style="width:28px">${_sn++}</td>
-      <td class="small" style="min-width:150px">${esc(prodName(x.code,x.name))}${x.i>=0&&p.lines[x.i]&&p.lines[x.i].addedAt?`<span class="chip warn" style="font-size:.52rem;margin-left:4px">${p.lines[x.i].addedAt==='lot'?'added at lot':'added in PO edit'}</span>`:''}<div class="mono small muted">${esc(x.code||'')}${(x.flags||[]).includes('not-in-PO')?' · not in PO':''}</div></td>
+      <td class="small" style="min-width:150px">${esc(prodName(x.code,x.name))}${x.i>=0&&p.lines[x.i]&&p.lines[x.i].addedAt?`<span class="chip warn" style="font-size:.52rem;margin-left:4px">${p.lines[x.i].addedAt==='lot'?'added at lot':'added in PO edit'}</span>`:''}<div class="mono small muted">${codeHTML(x.code||'')}${(x.flags||[]).includes('not-in-PO')?' · not in PO':''}</div></td>
       <td class="r num small">${NUM(q)}</td>
       <td class="r sp-w"><input class="po-in" type="number" min="0" id="sp-g-${ix}" value="${g}" style="width:58px" oninput="splitFillOther(${ix},'g')"></td>
       <td class="r sp-w"><input class="po-in" type="number" min="0" step="0.001" id="sp-rg-${ix}" value="${rg}" style="width:70px" oninput="splitRecalc()" title="rate on the w (GST) bill"></td>
@@ -6977,7 +6978,7 @@ function podocActions(p){
   </span></div>
   <details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">${p.lines.length} line(s)${recvSummaryText(p)}</summary>
     <table style="margin-top:6px"><thead><tr><th>Product</th><th>Code</th><th class="r">PO Qty</th><th class="r">Transit</th><th class="r">Recd</th><th class="r">Pending</th>${priceCol}</tr></thead><tbody>
-    ${p.lines.map((l,i)=>{const rc=recvForLine(p,i);const sh=shipForLine(p,i);const tr=Math.max(0,sh-rc);return `<tr><td class="small">${esc(laneNameStr(l.name||l.code,p.lane))}</td><td class="mono small">${esc(laneCodeStr(l.code,p.lane))}</td><td class="r num">${NUM(l.qty)}</td><td class="r num">${tr>0?NUM(tr):"\u00B7"}</td><td class="r num">${NUM(rc)}</td><td class="r num">${NUM(Math.max(0,l.qty-rc))}</td>${POS_SHOW_COST?`<td class="r num">${INR2(l.price)}</td>`:''}</tr>`;}).join('')}
+    ${p.lines.map((l,i)=>{const rc=recvForLine(p,i);const sh=shipForLine(p,i);const tr=Math.max(0,sh-rc);return `<tr><td class="small">${esc(laneNameStr(l.name||l.code,p.lane))}</td><td class="mono small">${codeHTML(l.code,p.lane)}</td><td class="r num">${NUM(l.qty)}</td><td class="r num">${tr>0?NUM(tr):"\u00B7"}</td><td class="r num">${NUM(rc)}</td><td class="r num">${NUM(Math.max(0,l.qty-rc))}</td>${POS_SHOW_COST?`<td class="r num">${INR2(l.price)}</td>`:''}</tr>`;}).join('')}
     </tbody></table></details>`;
 }
 function podocHeader(p,tag){
@@ -7086,12 +7087,12 @@ function posProductRows(list){
   const consider=[];
   list.forEach(p=>{if(p.status==='split'){PODOCS.filter(c=>c.parentPoId===p.poId).forEach(c=>consider.push({doc:c,unit:p.poId}));}else consider.push({doc:p,unit:p.poId});});
   consider.forEach(({doc:p,unit})=>p.lines.forEach((l,i)=>{
-    const canon=String(l.code).replace(/\/+$/,'');const key=canon;
+    const canon0=String(l.code).replace(/\/+$/,'');const _om=oldCodeOf(canon0);const canon=(_om&&_om.vasy)?_om.vasy:canon0;const key=canon;   // [V1.1.15 R110]
     const meta=posProdMeta(canon);
     if(POS_CAT&&meta.cat!==POS_CAT)return;
     if(POS_BRAND&&meta.brand!==POS_BRAND)return;
-    if(!map.has(key))map.set(key,{canon,name:laneNameStr(l.name||l.code,'g').replace(/ \/$/,''),cat:meta.cat,brand:meta.brand,ordered:0,received:0,pos:new Set(),pids:new Set()});
-    const e=map.get(key);e.ordered+=(+l.qty||0);e.received+=recvForLine(p,i);e.pos.add(p.realNo||p.poId);e.pids.add(unit);
+    if(!map.has(key)){const _vp=(_om&&_om.vasy)?PRODUCTS.get(canon):null;map.set(key,{canon,name:_vp?_vp.name:laneNameStr(l.name||l.code,'g').replace(/ \/$/,''),cat:meta.cat,brand:meta.brand,ordered:0,received:0,pos:new Set(),pids:new Set(),was:new Set()});}
+    const e=map.get(key);if(canon0!==canon)e.was.add(canon0);e.ordered+=(+l.qty||0);e.received+=recvForLine(p,i);e.pos.add(p.realNo||p.poId);e.pids.add(unit);
   }));
   const arr=[...map.values()];
   // [v6.0] when a search is active, rank by relevance first (same engine as every other search)
@@ -8094,7 +8095,7 @@ function gcBodyHTML(){
     const open=GC_OPEN.has(r.poId);
     const foll=r.follow;
     const body=r.lines.map(l=>`<tr>
-      <td class="small">${esc(l.name)}<div class="mono small muted">${esc(l.code)}</div></td>
+      <td class="small">${esc(l.name)}<div class="mono small muted">${codeHTML(l.code)}</div></td>
       <td class="small muted">${esc(l.unit||'nos')}</td>
       <td class="r num">${NUM(l.ord)}</td>
       <td class="r num">${l.transit?NUM(l.transit):'·'}</td>
@@ -8284,7 +8285,7 @@ function fundBodyHTML(){
     const cell=(o)=>COLS.filter(c=>!c.amt||FUND_SHOW_RATE).map(c=>c.amt?`<td class="r num">${o[c.qk]?inr(o[c.vk]):'\u00B7'}</td>`:`<td class="r num" style="${c.key==='pending'?'color:var(--non)':''}">${o[c.qk]?NUM(o[c.qk]):'\u00B7'}</td>`).join('');
     const rateCell=o=>!FUND_SHOW_RATE?'':(FUND_RATE_EDIT?`<td class="r"><input class="po-in" type="number" min="0" step="0.001" value="${o.rate}" style="width:74px" oninput="fundRateEdit('${esc(r.poId)}','${esc(o.code)}',this.value)"></td>`:`<td class="r num">${INR2(o.rate)}</td>`);
     const notesCell=()=>FUND_NOTES?'<td></td>':'';
-    const body=r.lines.map(l=>`<tr><td class="small">${esc(l.name)}<div class="mono small muted">${esc(l.code)}</div></td>${rateCell(l)}${cell(l)}${notesCell()}</tr>`).join('');
+    const body=r.lines.map(l=>`<tr><td class="small">${esc(l.name)}<div class="mono small muted">${codeHTML(l.code)}</div></td>${rateCell(l)}${cell(l)}${notesCell()}</tr>`).join('');
     const tot=`<tr style="border-top:2px solid var(--line-2)"><td><b>Total</b></td>${FUND_SHOW_RATE?'<td></td>':''}${COLS.filter(c=>!c.amt||FUND_SHOW_RATE).map(c=>c.amt?`<td class="r num"><b>${inr(r.T[c.vk])}</b></td>`:`<td class="r num" style="${c.key==='pending'?'color:var(--non)':''}"><b>${NUM(r.T[c.qk])}</b></td>`).join('')}${notesCell()}</tr>`;
     const headCells=COLS.map(c=>`<th class="r">${c.label}</th>`).join('');
     return `<div class="card" style="margin-bottom:8px;padding:0">
@@ -9348,7 +9349,7 @@ function lotDetailRender(){
   const rows=(L.lines||[]).map(x=>{const nm=prodName(x.code,x.name);_ln++;
     const _pl=(x.i>=0&&p.lines[x.i])?p.lines[x.i]:null;
     const _tag=(_pl&&_pl.addedAt)?`<span class="chip warn" style="font-size:.52rem;margin-left:4px">${_pl.addedAt==='lot'?'added at lot':'added in PO edit'}</span>`:'';
-    return `<tr><td class="r num small muted" style="width:28px">${_ln}</td><td class="small">${esc(nm)}${_tag}<div class="mono small muted">${esc(x.code||'')}${(x.flags||[]).includes('not-in-PO')?' · <span class="chip warn" style="font-size:.55rem">not in PO</span>':''}</div></td>
+    return `<tr><td class="r num small muted" style="width:28px">${_ln}</td><td class="small">${esc(nm)}${_tag}<div class="mono small muted">${codeHTML(x.code||'')}${(x.flags||[]).includes('not-in-PO')?' · <span class="chip warn" style="font-size:.55rem">not in PO</span>':''}</div></td>
       <td class="r num">${NUM(x.qty)}</td>
       <td class="r">${uomSelect('lot-u-'+_ln,x.uom||unitOf(x.code),`lotSetUom('${esc(p.poId)}','${esc(L.lotId)}',${_ln-1},this.value)`,78)}</td>
       ${split?`<td class="r num">${x.g!=null?NUM(x.g):'—'}</td><td class="r num">${x.n!=null?NUM(x.n):'—'}</td>`:''}
@@ -9456,9 +9457,10 @@ function poEditOpen(poId){
     // [v6.6] item code is editable ONLY for products not yet in the master (temporary code
     // until the ERP creates the real one). Master products show it read-only.
     const canon=String(l.code||'').replace(/\/+$/,'');
-    const inMaster=(typeof PRODUCTS!=='undefined')&&PRODUCTS.has(canon);
+    const _old=oldCodeOf(canon);   // [V1.1.15 R110] an old code is a known product: read-only, shown as its Vasy code
+    const inMaster=((typeof PRODUCTS!=='undefined')&&PRODUCTS.has(canon))||!!(_old&&_old.vasy);
     const codeCell=inMaster
-      ? `<div class="mono small muted">${esc(laneCodeStr(l.code,p.lane))} <span class="chip lite" style="font-size:.5rem">in master</span></div>`
+      ? `<div class="mono small muted">${codeHTML(l.code,p.lane)} <span class="chip lite" style="font-size:.5rem">${_old?'old code':'in master'}</span></div>`
       : `<div style="margin-top:3px"><input class="po-in mono" id="pe-code-${i}" value="${esc(l.code||'')}" style="width:150px;font-size:.72rem" title="temporary code — edit to the ERP item code once created" oninput="poEditCode(${i},this.value)"><span class="chip warn" style="font-size:.5rem">new · editable</span></div>`;
     return `<tr data-i="${i}"><td class="small">${esc(laneNameStr(l.name||l.code,p.lane))}${codeCell}</td>
       <td class="r"><input class="po-in" type="number" min="0" id="pe-q-${i}" value="${+l.qty||0}" style="width:70px"></td>
@@ -9993,7 +9995,7 @@ function posRender(){
           return `<div style="display:flex;align-items:center;gap:12px;padding:6px 0"><a class="linky mono small" style="width:120px;flex-shrink:0;font-weight:700" onclick="poDetailOpen('${esc(pid)}')">${esc(pp.realNo||pp.poId)}</a><div style="flex:1;min-width:200px">${funnelBar(pf,{sm:true})}</div><button class="btn ghost sm" onclick="poDetailOpen('${esc(pid)}')">⋯</button></div>`;}).join('')+`</div>`;}
         const meta=POS_COMPACT?'':prodMetaHTML(r);
         return `<div style="border-top:1px solid var(--line-2)"><div style="display:flex;align-items:center;gap:14px;padding:${POS_COMPACT?'6px':'11px'} 0">
-          <div style="width:190px;flex-shrink:0">${nameCell}<div class="small mono muted">${esc(r.canon)} · ${[...r.pos].length} PO(s)${prodCheckChip(r.canon)}</div></div>
+          <div style="width:190px;flex-shrink:0">${nameCell}<div class="small mono muted">${esc(r.canon)}${r.was&&r.was.size?` <span style="font-family:inherit">was ${esc([...r.was].join(', '))}</span>`:''} · ${[...r.pos].length} PO(s)${prodCheckChip(r.canon)}</div></div>
           <div style="flex:1;min-width:200px">${funnelBar(f,{total:true,sm:POS_COMPACT})}${meta}</div>
           <div class="nowrap" style="flex-shrink:0">${act}</div></div>${sub}</div>`;}).join('')}</div>`;
     return;
@@ -10480,8 +10482,29 @@ const VT_CLOSED_CHIP='<span class="chip lite" style="font-size:.56rem" title="ev
 function prodNormName(n){return String(n||'').toUpperCase().replace(/\s*\/+\s*$/,'').replace(/\s+/g,' ').trim();}
 function prodHasVasy(m){return !!(m&&(+m.gstSp>0||+m.nonSp>0));}
 let PTWIN={src:null,map:null};
+/* [V1.1.15 R110] OLD CODES. From products 2.0 the Products tab holds only Vasy codes. Old codes (from the old master sheet)
+   come in productSync.oldCodes = [[old code, Vasy code ('' = none), old name], …] (the sheet's one-time "Old Code Map" tab).
+   • PRODUCTS.get(old code) returns the Vasy product (so names, category, MRP, selling, cost work on old PO lines);
+     PRODUCTS.has / forEach / size are unchanged, so every product search lists only Vasy codes — one product, one code.
+   • codeHTML(code, lane) shows the Vasy code with "was <old code>" (display only — the PO sheet is not rewritten).
+   • prodTwin() answers from the map first, so the Vasy upload file always gets the Vasy code. */
+var OLDMAP=new Map();
+function prodAttachOldMap(){OLDMAP=new Map();
+  const rows=(PROD_SYNC&&Array.isArray(PROD_SYNC.oldCodes))?PROD_SYNC.oldCodes:[];
+  rows.forEach(r=>{const o=v11Canon(r&&r[0]);if(!o||Map.prototype.has.call(PRODUCTS,o))return;OLDMAP.set(o,{vasy:v11Canon(r[1]||''),name:String(r[2]||'')});});
+  if(!PRODUCTS.__r110){const raw=Map.prototype.get;
+    PRODUCTS.get=function(k){const v=raw.call(this,k);if(v!==undefined)return v;const o=OLDMAP.get(v11Canon(k));return (o&&o.vasy)?raw.call(this,o.vasy):undefined;};
+    PRODUCTS.__r110=true;}}
+function oldCodeOf(code){const c=v11Canon(code);return (c&&OLDMAP.get(c))||null;}
+function codeHTML(code,lane){const raw=String(code==null?'':code).trim();const shown=lane?laneCodeStr(raw,lane):raw;const o=oldCodeOf(raw);
+  if(!o)return esc(shown);
+  if(!o.vasy)return `${esc(shown)} <span class="chip lite" style="font-size:.5rem" title="Old code — Vasy has no product with this name">not in Vasy</span>`;
+  const isN=lane?lane==='n':/\/\s*$/.test(raw);
+  return `${esc(isN?o.vasy+'/':o.vasy)} <span class="small muted" style="font-family:inherit" title="This PO line was saved with the old code ${esc(shown)}; Vasy code ${esc(o.vasy)}">was ${esc(shown)}</span>`;}
 function prodTwin(code,name){if(typeof PRODUCTS==='undefined'||!PRODUCTS||!PRODUCTS.size)return null;
-  const c=String(code||'').replace(/\/+\s*$/,'').trim();const m=c?PRODUCTS.get(c):null;
+  const c=String(code||'').replace(/\/+\s*$/,'').trim();
+  {const om=oldCodeOf(c);if(om&&om.vasy&&!Map.prototype.has.call(PRODUCTS,c)){const tp=Map.prototype.get.call(PRODUCTS,om.vasy);if(tp)return {code:om.vasy,p:tp};}}   // [V1.1.15 R110]
+  const m=c?Map.prototype.get.call(PRODUCTS,c):null;
   if(prodHasVasy(m))return null;                                   // this code has its own Vasy price
   if(m&&m.vasyCode&&m.vasyCode!==c&&PRODUCTS.get(m.vasyCode))return {code:m.vasyCode,p:PRODUCTS.get(m.vasyCode)};   // [V1.1.13 R100] the sync's answer
   if(PTWIN.src!==PRODUCTS){const map=new Map();
@@ -10727,7 +10750,9 @@ function noteKindLine(n){if(n.kind==='call')return (FU_OUT[n.outcome]||['📞'])
   if(n.kind==='reopen')return '↺ reopened — '+esc(n.text||'');if(n.kind==='covers')return '🔁 '+esc(n.po||'')+' closed — this PO delivered';
   if(n.kind==='covok')return '🔁 keep both — '+esc(n.c||'');return '🧾 '+esc(n.text||'');}
 
-/* ===================== [V1.1.12 R106 → V1.1.14 R108] PRODUCT DATA — SUPABASE (VASY) ONLY =====================
+/* ===================== [V1.1.12 R106 → V1.1.14 R108 → V1.1.15 R110] PRODUCT DATA — VASY CODES ONLY =====================
+   [R110, products 2.0] one row per Vasy code; department + sub-category (and where it came from); tiles "no sub-category"
+   and "Old codes → Vasy" (the Old Code Map, with how many PO lines still carry each old code).
    The Products tab is built every night from Supabase: names, codes, MRP, selling, GST %, HSN, unit, stock and the cost
    from the LAST Vasy purchase bill. [R108, products 1.5] the old Google master sheet is no longer read: its columns come
    blank and the master comparison flags are gone. A tab written by an older sync (master values filled) still shows them. */
@@ -10739,18 +10764,30 @@ function prodCheckChip(canon){const p=(typeof PRODUCTS!=='undefined')&&PRODUCTS.
   return ` <span class="chip" style="font-size:.52rem;padding:0 5px;background:#B8893A;color:#fff;border-color:transparent;cursor:help" title="Product data needs a look: ${esc(f.join(', '))} — Analyse › Product data check">⚠ ${f.length}</span>`;}
 function pckHasMaster(){let h=false;PRODUCTS.forEach(p=>{if(!h&&(p.mName||+p.mMrpG>0||+p.mMrpN>0||+p.mCostG>0||+p.mCostN>0||p.src==='Master'||p.src==='Supabase+Master'))h=true;});return h;}   // [R108] only an older sync
 function pckSet(k,v){PCK[k]=v;if(k!=='lim')PCK.lim=300;if(k==='q'){const el=document.getElementById('pck-body');if(el){el.innerHTML=pckBodyHTML();return;}}posRender();}
+function pckOldRows(){const toks=PCK.q?sTokens(PCK.q):null;const use=new Map();
+  (typeof PODOCS!=='undefined'?PODOCS:[]).forEach(d=>(d.lines||[]).forEach(l=>{const c=v11Canon(l.code);if(OLDMAP.has(c))use.set(c,(use.get(c)||0)+1);}));
+  const out=[];OLDMAP.forEach((o,c)=>{const vp=o.vasy?Map.prototype.get.call(PRODUCTS,o.vasy):null;
+    if(toks){const t=c+' '+o.name+' '+(o.vasy||'')+' '+((vp&&vp.name)||'');const cc=sCompact(t);if(!sMatch(cc,sRev(cc),toks,sWords(t)))return;}
+    out.push({c,o,vp,n:use.get(c)||0});});
+  return out.sort((a,b)=>b.n-a.n||(a.o.vasy?0:1)-(b.o.vasy?0:1)||a.c.localeCompare(b.c));}
+function pckOldHTML(){const R=pckOldRows();
+  const rows=R.slice(0,PCK.lim).map(({c,o,vp,n})=>`<tr><td class="mono small">${esc(c)}</td><td class="small">${esc(o.name)}</td>
+    <td class="mono small">${o.vasy?`<b>${esc(o.vasy)}</b>`:'<span class="chip lite">not in Vasy</span>'}</td><td class="small">${esc((vp&&vp.name)||'')}</td><td class="r num">${n||'·'}</td></tr>`).join('');
+  return `<div class="small muted" style="margin:6px 0">${R.length} old code(s) — not products any more. PO lines saved with an old code show the Vasy code with "was &lt;old code&gt;", and the Vasy upload uses the Vasy code.${R.length>PCK.lim?` Showing ${PCK.lim} — <a class="linky" onclick="pckSet('lim',${PCK.lim+500})">show more</a>`:''}</div>
+    <div style="overflow:auto;max-height:62vh"><table class="sp-tbl"><thead><tr><th>Old code</th><th>Old name</th><th>Vasy code</th><th>Vasy name</th><th class="r">PO lines with the old code</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="5" class="small muted">Nothing matches.</td></tr>'}</tbody></table></div>`;}
 function pckRows(){const toks=PCK.q?sTokens(PCK.q):null;const out=[];
   PRODUCTS.forEach((p,c)=>{const f=prodFlagsOf(p);
     if(PCK.flag==='__any'&&!f.some(x=>PCK_WARN.includes(x)))return;
     if(PCK.flag&&PCK.flag!=='__any'&&!f.includes(PCK.flag))return;
     if(PCK.src&&String(p.src||'')!==PCK.src)return;
-    if(toks){const t=c+' '+(p.name||'')+' '+(p.mName||'')+' '+(p.gstCode||'')+' '+(p.nonCode||'');const cc=sCompact(t);if(!sMatch(cc,sRev(cc),toks,sWords(t)))return;}
+    if(toks){const t=c+' '+(p.name||'')+' '+(p.mName||'')+' '+(p.gstCode||'')+' '+(p.nonCode||'')+' '+(p.subcat||'')+' '+(p.cat||'')+' '+(p.department||'');const cc=sCompact(t);if(!sMatch(cc,sRev(cc),toks,sWords(t)))return;}
     out.push({c,p,f});});
   return out.sort((a,b)=>b.f.filter(x=>PCK_WARN.includes(x)).length-a.f.filter(x=>PCK_WARN.includes(x)).length||String(a.p.name).localeCompare(String(b.p.name)));}
-function pckBodyHTML(){const R=pckRows();const two=(v,m,money,pct)=>{const f=x=>(x===''||x==null||!(+x>0))?'·':(money?INR2(+x):NUM(+x));const d=(+v>0&&+m>0&&Math.abs(v-m)/m>(pct||0.01));
+function pckBodyHTML(){if(PCK.flag==='__old')return pckOldHTML();const R=pckRows();const two=(v,m,money,pct)=>{const f=x=>(x===''||x==null||!(+x>0))?'·':(money?INR2(+x):NUM(+x));const d=(+v>0&&+m>0&&Math.abs(v-m)/m>(pct||0.01));
     return `${f(v)}${+m>0?`<div class="small ${d?'':'muted'}" style="${d?'color:var(--non);font-weight:700':''}">master ${f(m)}</div>`:''}`;};
   const sp=v=>(v===''||v==null||!(+v>0))?'·':INR2(+v);   // [R108] selling beside MRP
-  const rows=R.slice(0,PCK.lim).map(({c,p,f})=>`<tr><td class="small"><b>${esc(p.name||'')}</b>${p.vasyCode?`<div class="small" style="color:#9A6212">old code — Vasy code <b class="mono">${esc(p.vasyCode)}</b></div>`:''}${p.mName&&prodNormName(p.mName)!==prodNormName(p.name)?`<div class="small" style="color:var(--non)">master: ${esc(p.mName)}</div>`:''}<div class="mono small muted">${esc(c)}${p.gstCode&&p.gstCode!==c?' · w '+esc(p.gstCode):''}${p.nonCode?' · wo '+esc(p.nonCode):''}</div></td>
+  const rows=R.slice(0,PCK.lim).map(({c,p,f})=>`<tr><td class="small"><b>${esc(p.name||'')}</b>${p.vasyCode?`<div class="small" style="color:#9A6212">old code — Vasy code <b class="mono">${esc(p.vasyCode)}</b></div>`:''}${p.mName&&prodNormName(p.mName)!==prodNormName(p.name)?`<div class="small" style="color:var(--non)">master: ${esc(p.mName)}</div>`:''}<div class="mono small muted">${esc(c)}${p.gstCode&&p.gstCode!==c?' · w '+esc(p.gstCode):''}${p.nonCode?' · wo '+esc(p.nonCode):''}</div><div class="small muted">${esc([p.department,p.cat].filter(Boolean).join(' › '))}${p.subcat?` › <b>${esc(p.subcat)}</b>${p.subcatSrc?` <span title="where the sub-category came from">(${esc(p.subcatSrc)})</span>`:''}`:(p.src==='Vasy'?' › <i>no sub-category</i>':'')}</div></td>
       <td class="r num">${two(p.gstMrp,p.mMrpG,true)}<div class="small muted">sell ${sp(p.gstSp)}</div></td><td class="r num">${two(p.nonMrp,p.mMrpN,true)}<div class="small muted">sell ${sp(p.nonSp)}</div></td>
       <td class="r num">${two(p.gstPrice,p.mCostG,true,0.05)}${p.costSrc?`<div class="small muted">${esc(p.costSrc)}</div>`:''}</td><td class="r num">${two(p.nonPrice,p.mCostN,true,0.05)}</td>
       <td class="r num">${p.stockW===''||p.stockW==null?'·':NUM(p.stockW)} / ${p.stockWo===''||p.stockWo==null?'·':NUM(p.stockWo)}</td>
@@ -10766,29 +10803,36 @@ function posProdCheck(){
   const anyW=all.filter(p=>prodFlagsOf(p).some(x=>PCK_WARN.includes(x))).length;
   const hasNew=all.some(p=>'check' in p&&(p.src||p.hsn||p.check||p.lastBuy||p.stockW!==''));
   const at=PROD_SYNC&&PROD_SYNC.at?new Date(PROD_SYNC.at):null,age=at&&!isNaN(at)?Math.floor((Date.now()-at.getTime())/86400000):null;
-  const sbOK=by('Supabase')+by('Supabase+Master')>0,hasM=pckHasMaster(),failed=/^NOT synced/i.test(String((PROD_SYNC&&PROD_SYNC.source)||''));
+  const sbOK=by('Vasy')+by('Supabase')+by('Supabase+Master')>0,hasM=pckHasMaster(),isV2=by('Vasy')>0,failed=/^NOT synced/i.test(String((PROD_SYNC&&PROD_SYNC.source)||''));
   const warn=failed?`<div class="small" style="color:var(--non);margin-top:6px"><b>⚠ The last product sync could not read Supabase</b> — the list below is the last good one (${esc(PROD_SYNC.source)}). Open the sheet › V1.1 Product Sync Report, or run <b>syncProducts</b> again.</div>`
-    :!sbOK?`<div class="small" style="color:var(--non);margin-top:6px"><b>⚠ The products are NOT coming from Supabase</b> — the sheet still has the old master-only sync. Deploy products 1.5 and run <b>syncProducts</b> once.</div>`
-    :!hasNew?`<div class="small" style="color:#9A6212;margin-top:6px">⚠ The sheet still has the old product sync (no stock / cost yet) — deploy products 1.5 and run <b>syncProducts</b> once.</div>`
-    :hasM?`<div class="small" style="color:#9A6212;margin-top:6px">⚠ The sheet's product sync still reads the old master sheet — deploy products 1.5 (V1.1.14) and run <b>syncProducts</b> once to stop that.</div>`
+    :!sbOK?`<div class="small" style="color:var(--non);margin-top:6px"><b>⚠ The products are NOT coming from Supabase</b> — the sheet still has the old master-only sync. Deploy products 2.0 and run <b>syncProducts</b> once.</div>`
+    :!hasNew?`<div class="small" style="color:#9A6212;margin-top:6px">⚠ The sheet still has the old product sync (no stock / cost yet) — deploy products 2.0 and run <b>syncProducts</b> once.</div>`
+    :hasM?`<div class="small" style="color:#9A6212;margin-top:6px">⚠ The sheet's product sync still reads the old master sheet — deploy products 2.0 (V1.1.15) and run <b>syncProducts</b> once to stop that.</div>`
+    :!isV2?`<div class="small" style="color:#9A6212;margin-top:6px">⚠ The product list still has the old codes (one product can show twice) — deploy products 2.0 (V1.1.15) and run <b>syncProducts</b> once.</div>`
     :(age!=null&&age>2?`<div class="small" style="color:var(--non);margin-top:6px">⚠ Products were last synced ${age} days ago — the nightly sync is not running. Run <b>v11ProductSyncAt5am</b> once in the Apps Script.</div>`:'');
   const tile=(k,l,n,col)=>`<button class="${PCK.flag===k?'on':''}" onclick="pckSet('flag','${k}')" ${col?`style="${PCK.flag===k?'':'border-color:'+col}"`:''}>${esc(l)}<span class="n">${n}</span></button>`;
   return `<div class="card" style="margin-bottom:10px">
       <div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><b>Product data</b>
         <span class="small muted">${hasM?`${NUM(all.length)} products · <b>${NUM(by('Supabase+Master'))}</b> in Vasy and master · <b>${NUM(by('Supabase'))}</b> only in Vasy · <b>${NUM(by('Master'))}</b> only in the master sheet`
+          :isV2?`${NUM(all.length)} products — Vasy codes only · <b>${NUM(fc['no purchase bill']||0)}</b> never bought since Apr 2024 (no cost) · <b>${NUM(fc['no sub-category']||0)}</b> without a sub-category`
           :`${NUM(all.length)} products from Vasy (Supabase) · <b>${NUM(fc['not in Vasy']||0)}</b> not in Vasy · <b>${NUM(fc['no purchase bill']||0)}</b> never bought since Apr 2024 (no cost)`}</span>
         <span style="flex:1"></span><span class="small muted">${at&&!isNaN(at)?'last sync '+esc(vtTs(at)):''}${PROD_SYNC&&PROD_SYNC.source?' · '+esc(PROD_SYNC.source):''}</span>
         <button class="btn ghost sm" onclick="pckExcel()">⬇ Excel</button></div>
-      ${(()=>{const n=all.filter(p=>p.vasyCode).length;return n?`<div class="small" style="margin-top:6px;color:#9A6212"><b>${n} old product code(s)</b> are not in Vasy, but a product with the same name is. New POs should use the Vasy code — <a class="linky" onclick="pckSet('flag','old code')">see the clean-up list</a> (⬇ Excel to share it).</div>`:'';})()}
-      <div class="small muted" style="margin-top:4px">Vasy (Supabase) is the only source: name, MRP, selling, GST %, HSN, stock, and cost = the last Vasy purchase bill (blank when never bought since Apr 2024). The old master sheet is no longer used. MRP / selling are the one rate Supabase gets for each code — Vasy's master rate and batch rates side by side is planned work (R109).</div>${warn}
-      <div class="qv" style="margin:8px 0 0">${tile('','All',all.length)}${tile('__any','⚠ Any difference',anyW,'#B8893A')}${PCK_WARN.concat(['no purchase bill','not in master']).filter(k=>fc[k]).map(k=>tile(k,k,fc[k],PCK_WARN.includes(k)?'#B8893A':'')).join('')}</div>
+      ${(()=>{if(OLDMAP.size){const t=[...OLDMAP.values()].filter(o=>o.vasy).length;return `<div class="small" style="margin-top:6px;color:#9A6212"><b>${NUM(OLDMAP.size)} old code(s)</b> from the old master sheet are not products any more — ${NUM(t)} of them have the same product in Vasy. Old PO lines show the Vasy code with "was &lt;old code&gt;". <a class="linky" onclick="pckSet('flag','__old')">See the list</a>.</div>`;}
+        const n=all.filter(p=>p.vasyCode).length;return n?`<div class="small" style="margin-top:6px;color:#9A6212"><b>${n} old product code(s)</b> are not in Vasy, but a product with the same name is. New POs should use the Vasy code — <a class="linky" onclick="pckSet('flag','old code')">see the clean-up list</a> (⬇ Excel to share it).</div>`:'';})()}
+      <div class="small muted" style="margin-top:4px">Vasy (Supabase) is the only source: one row per Vasy code — name, department, category, MRP, selling, GST %, HSN, stock, and cost = the last Vasy purchase bill (blank when never bought since Apr 2024). Sub-category: the latest Vasy purchase bill, else the Vasy product export, else the old list (only for codes still in Vasy). The old master sheet is no longer used. MRP / selling are the one rate Supabase gets for each code — Vasy's master rate and batch rates side by side is planned work (R109).</div>${warn}
+      <div class="qv" style="margin:8px 0 0">${tile('','All',all.length)}${tile('__any','⚠ Any difference',anyW,'#B8893A')}${PCK_WARN.concat(['no purchase bill','no sub-category','not in master']).filter(k=>fc[k]).map(k=>tile(k,k,fc[k],PCK_WARN.includes(k)?'#B8893A':'')).join('')}${OLDMAP.size?tile('__old','Old codes → Vasy',OLDMAP.size,'#9A6212'):''}</div>
       <div class="filters" style="align-items:flex-end;margin-top:8px"><div class="f"><label>Search</label><input class="po-in" style="width:260px" placeholder="name / code / size (e.g. 30*40)" value="${esc(PCK.q)}" oninput="pckSet('q',this.value)"></div>
         ${hasM?`<div class="f"><label>Source</label><select class="po-in" onchange="pckSet('src',this.value)">${[['','All'],['Supabase+Master','Vasy + master'],['Supabase','Only in Vasy'],['Master','Only in master']].map(o=>`<option value="${o[0]}"${PCK.src===o[0]?' selected':''}>${o[1]}</option>`).join('')}</select></div>`:''}</div></div>
     <div class="card" id="pck-body">${pckBodyHTML()}</div>`;}
-function pckExcel(){const R=pckRows();
+function pckExcel(){
+  if(PCK.flag==='__old'){const R=pckOldRows();   // [V1.1.15 R110] the Old Code Map
+    const aoa=[['Old code','Old name','Vasy code','Vasy name','PO lines with the old code']].concat(R.map(({c,o,vp,n})=>[c,o.name,o.vasy||'not in Vasy',(vp&&vp.name)||'',n]));
+    dlXLSX([{name:'Old codes',aoa}],'VT_Old_Codes_to_Vasy.xlsx');toast(R.length+' old code(s) downloaded.');return;}
+  const R=pckRows();
   if(!pckHasMaster()){   // [R108] Vasy only — no master columns
-    const head=['Code','Vasy code (for an old code)','Name (Vasy)','w code','wo code','MRP w','Selling w','MRP wo','Selling wo','Cost w','Cost wo','Cost source','Stock w','Stock wo','Last bought','HSN','GST %','Unit','Brand','Category','Sub-category','Check'];
-    const aoa=[head].concat(R.map(({c,p,f})=>[c,p.vasyCode||'',p.name,p.gstCode,p.nonCode,p.gstMrp||'',p.gstSp||'',p.nonMrp||'',p.nonSp||'',p.gstPrice||'',p.nonPrice||'',p.costSrc,p.stockW,p.stockWo,p.lastBuy,p.hsn,p.gstPct==null?'':p.gstPct,p.unit||'',p.brand||'',p.cat||'',p.subcat||'',f.join('; ')]));
+    const head=['Code','Vasy code (for an old code)','Name (Vasy)','w code','wo code','MRP w','Selling w','MRP wo','Selling wo','Cost w','Cost wo','Cost source','Stock w','Stock wo','Last bought','HSN','GST %','Unit','Brand','Department','Category','Sub-category','Sub-category from','Check'];
+    const aoa=[head].concat(R.map(({c,p,f})=>[c,p.vasyCode||'',p.name,p.gstCode,p.nonCode,p.gstMrp||'',p.gstSp||'',p.nonMrp||'',p.nonSp||'',p.gstPrice||'',p.nonPrice||'',p.costSrc,p.stockW,p.stockWo,p.lastBuy,p.hsn,p.gstPct==null?'':p.gstPct,p.unit||'',p.brand||'',p.department||'',p.cat||'',p.subcat||'',p.subcatSrc||'',f.join('; ')]));
     dlXLSX([{name:'Product data check',aoa}],'VT_Product_Data_Check.xlsx');toast(R.length+' product(s) downloaded.');return;}
   const head=['Code','Vasy code (for an old code)','Name (Vasy)','Name (master)','w code','wo code','MRP w (Vasy)','MRP w (master)','MRP wo (Vasy)','MRP wo (master)','Selling w','Selling wo','Cost w','Cost wo','Cost source','Cost w (master)','Cost wo (master)','Stock w','Stock wo','Last bought','HSN','GST %','Unit','Brand','Category','Source','Check'];
   const aoa=[head].concat(R.map(({c,p,f})=>[c,p.vasyCode||'',p.name,p.mName,p.gstCode,p.nonCode,p.gstMrp||'',p.mMrpG,p.nonMrp||'',p.mMrpN,p.gstSp||'',p.nonSp||'',p.gstPrice||'',p.nonPrice||'',p.costSrc,p.mCostG,p.mCostN,p.stockW,p.stockWo,p.lastBuy,p.hsn,p.gstPct==null?'':p.gstPct,p.unit||'',p.brand||'',p.cat||'',p.src,f.join('; ')]));
@@ -12002,7 +12046,7 @@ let NAV_CUR={g:'',k:''}, NAV_BUSY=false;
 function navItem(g,k){const G=NAV_G.find(x=>x.g===g);return G&&G.items.find(i=>i.k===k);}
 function navTitle(){const G=NAV_G.find(x=>x.g===NAV_CUR.g),it=navItem(NAV_CUR.g,NAV_CUR.k);if(!G||!it)return;
   const h=document.querySelector('#scr-pos h2.sect');if(h&&it.s==='pos'){
-    const sub={history:'closed POs — results, reasons, supplier scorecard, short products, monthly review',prodcheck:'every product from Supabase (Vasy) — old codes, missing MRP and products never bought flagged',fixlist:'missing dates, numbers and prices — fix them before they slow the work down',dash:'POs at a glance — click a tile for the list',shipov:'shipments at a glance — click a tile for the list',billov:'bills at a glance — click a tile for the list',today:'everything waiting, in workflow order',askdad:'for the daily meeting — what to ask each supplier today · tick several to answer together',fucal:'next follow-ups, to-dos, promised dates and arrivals, day by day',supterms:'lead time and MOQ for each product × supplier',allpos:'open POs — send, chase, ship, close · closed POs are in Analyse › PO History',fund:'value of open POs — finance & purchase planning',history:'closed POs',analytics:'purchase analytics',goods:'what is still coming — no supplier, no rate'}[it.v]||'open POs only';
+    const sub={history:'closed POs — results, reasons, supplier scorecard, short products, monthly review',prodcheck:'every Vasy product (Supabase) — missing MRP, sub-category and products never bought flagged; old codes → Vasy codes',fixlist:'missing dates, numbers and prices — fix them before they slow the work down',dash:'POs at a glance — click a tile for the list',shipov:'shipments at a glance — click a tile for the list',billov:'bills at a glance — click a tile for the list',today:'everything waiting, in workflow order',askdad:'for the daily meeting — what to ask each supplier today · tick several to answer together',fucal:'next follow-ups, to-dos, promised dates and arrivals, day by day',supterms:'lead time and MOQ for each product × supplier',allpos:'open POs — send, chase, ship, close · closed POs are in Analyse › PO History',fund:'value of open POs — finance & purchase planning',history:'closed POs',analytics:'purchase analytics',goods:'what is still coming — no supplier, no rate'}[it.v]||'open POs only';
     h.innerHTML=((G.g==='pos'||G.g==='today')?'':G.label.replace(/^\S+\s/,'')+' · ')+it.label+` <span class="sub">${sub}</span>`;}
   const hs=document.querySelector('#scr-ships h2.sect');if(hs&&it.s==='ships')hs.innerHTML=it.sv==='bills'
     ?'Bills <span class="sub">prepare before or after the goods arrive · Vasy MI and bill numbers · locked once a Vasy number is recorded</span>'
