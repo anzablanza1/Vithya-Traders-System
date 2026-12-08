@@ -164,3 +164,27 @@ Before any trigger is removed: run `whatIsLive()` in the V1 BI project, commit i
 - Queue: **stage2a** = all masters and snapshots, both branches (branch, brand, category, department, tax, users, country, state, cities for all 45 states, additional charges, recipes, transporters, customers, suppliers, products, productlist, products_inventory, stock summary FY26-27). **stage2b** = 36 count checks (limit 1) for sales item register, sales list, purchase register, stock summary, stock transfer and consumption × FY24-25 / FY25-26 / FY26-27-to-date × 2 branches. **stage2c** = 437 calls: sub-brands per brand (49) and sub-categories per category (388).
 - First run (16:18–16:30 UTC): 37 calls. Undocumented page limits found (see ENDPOINT_CATALOGUE.md) → category / productlist / products re-queued at 100 per page.
 - To pause: `update secure.settings set value='1' where key='EXTRACT_PAUSED';` in the Neon SQL Editor (or disable the trigger in Neon Console → Functions → vtextract → Manage Triggers).
+
+## 13. Stage 2 result (finished 2026-12-08 ~06:30 IST, checked 12:00 IST)
+- 33 runs in total, 988 stored replies, **0 HTTP 429**, 0 crashes. 9 non-OK replies, all explained: 1 rejected token, 1 timeout (retried OK), and 7 from the 3 oversized page tries (500/200/500) that were superseded at limit 100. Neon DB 15 MB; replies compress 5.8x (35 MB text → 6 MB).
+- Completeness (rows received vs Vasy totalCount, distinct IDs): customers 2,141 + 108 ✔, suppliers 748 (x2 branches, same list) ✔, products 14,143 ✔, productlist 14,143 ✔, stock summary FY26-27 10,821 + 426 ✔, transporters 3 ✔.
+- category ignores limit/offset: every page returns all 389 (389 distinct) ✔.
+- products_inventory returns 14,137 of totalCount 14,143 per branch. The 6 not returned are all **inactive**: five V4/V6 motor bodies (SemiFinished, made inactive Jun 2025) and 12 MM RUBBER T BUSH DOL (inactive since May 2026). All 6 are present in `products` → nothing lost.
+- Stage 2c: sub-brands for 49 brands and sub-categories for 388 categories all answered (contents to be reviewed in the audit).
+- **Register sizes (Stage 2b, totalCount):**
+
+| register | branch | FY24-25 | FY25-26 | FY26-27 to 7 Dec |
+|---|---|---|---|---|
+| sales item register (lines) | 21024 | 57,571 | 132,341 | 113,914 |
+| sales item register (lines) | 31373 | 270 | 1,093 | 673 |
+| sales list (invoices, change-date filter) | 21024 | 17,078 | 20,424 | 22,207 |
+| sales list (invoices) | 31373 | 118 | 383 | 276 |
+| purchase item register (lines) | 21024 | 1,112 | 5,933 | 5,260 |
+| purchase item register (lines) | 31373 | 393 | 242 | 44 |
+| stock summary | both | "Data not found" | "Data not found" | 10,821 / 426 |
+| stock transfer register | both | none | none | 3 / 3 |
+| consumption-production | 21024 | 0 | 2 | 3 |
+
+- Cross-checks against V1: FY25-26 sales lines **132,341 = V1 sheet Sales_Items_2526 (132,341)** exactly. FY24-25 57,571 vs Supabase `sales_history` API-2425 57,564 (+7 lines in Vasy now). Customers 2,141 vs the old Supabase `customer_master` 1,784 (the V1 paging bug lost about 360).
+- Stock summary has data for the current FY only; earlier FYs reply "Data not found".
+- Engine note: a `status:false` reply with HTTP 200 is retried up to 3 times (seen with the oversized-limit replies). To be made non-retryable in the next version.
