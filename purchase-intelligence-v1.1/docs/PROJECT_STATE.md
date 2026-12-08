@@ -38,7 +38,7 @@ The V1.1 physical implementation is only a reference/design candidate for V2 unl
 - Dashboard: `VT_Purchase_Intelligence_V1_1.html` (chip "V1.1.14 · Vaigai"), distributed as a file to each PC.
 - Script Properties: `V11_LOT_LOCK = on` (no new V1 lots), `V11_PRODUCTS_SB = on` (products from Supabase, master sheet as fallback; daily sync at ~5 am — from products 1.5 / V1.1.14 the master sheet is retired and this property is no longer read), counters `V11_SEQ_…`, `V11_CONV_CODEFIX` (record of PO code corrections made by the lot conversion).
 - Tabs added: Shipments, Shipment Allocations, Bills, Bill Lines, V1.1 Product Sync Report, V1.1 Conversion Report (and V1.1 Speed Check when run) — see `DATA_MODEL_V1_1.md`.
-- Owner requests and bugs are numbered in `OWNER_REQUEST_REGISTER_V1_1.md` (R01–R109; next free number R110).
+- Owner requests and bugs are numbered in `OWNER_REQUEST_REGISTER_V1_1.md` (R01–R109; next free number R111).
 
 ## Test environment
 

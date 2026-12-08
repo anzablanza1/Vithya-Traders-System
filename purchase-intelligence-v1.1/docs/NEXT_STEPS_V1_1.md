@@ -1,6 +1,6 @@
 # Purchase Intelligence V1.1 — status, decisions and to-do list
 
-Last updated: **4 Dec 2026**. This is the one page that says what is pending and who does it.
+Last updated: **8 Dec 2026**. This is the one page that says what is pending and who does it.
 A new chat: read `START_HERE_V1_1.md`, then this page. R-numbers are in `OWNER_REQUEST_REGISTER_V1_1.md`.
 
 ## 1. Exact status
@@ -31,6 +31,7 @@ A new chat: read `START_HERE_V1_1.md`, then this page. R-numbers are in `OWNER_R
 |---|---|---|
 | D1 | **R107** — lock the 41 Supabase views that anyone with the public key can read (sales, customers, receivables, costs, stock)? | Fix ready: `supabase/proposed/2026-12-04_lock_public_views.sql`. No current script uses the public key, so nothing should break. Say "yes, lock the views" to apply, or "V2" to wait. |
 | D2 | **R100** — make the old product codes (listed in Analyse › Product data check › "old code") inactive in Supabase now, or leave it for V2? | Changes Supabase data → needs an explicit OK. |
+| D4 | **R110** — product data from Vasy codes only: D1 option A/B/C · D2 backup · D3 sub-category · D4 old PO codes · D5 who else uses the master sheet | Plan: `plans/R110_PRODUCT_DATA_PLAN.md` (8 Dec 2026). |
 | D3 | **R109** — scope of "show master rate and batch rates side by side": which screens (Product data check · bill MRP / selling fill · By product · PO Builder)? All batches or only batches still in stock? | Plan first, then build. See §5. |
 
 ## 4. Owner to-do list (your side)
@@ -46,6 +47,7 @@ A new chat: read `START_HERE_V1_1.md`, then this page. R-numbers are in `OWNER_R
 
 ## 5. Build-side to-do list (Claude / developer), in order
 
+0. **R110** — product data from Vasy codes only, after the owner's D1–D5 (plan ready, 8 Dec 2026).
 1. **R101 (C6)** — closed POs older than 6 months load only when PO History is opened, so the dashboard starts faster. Approved 14 Oct. Needs an Apps Script change (data reply without old closed PO docs + a new route to fetch them) and a dashboard change. Plan → build → tests → deliver.
 2. **R109** — after D3 and Vasy's answers: plan the batch-rate source (new nightly Supabase table — needs the owner's OK), then the Products tab / dashboard showing master rate + batch rates. Findings so far are in the R109 register row.
 3. **R107 / R100** — only after D1 / D2 say yes: apply in Supabase, commit the SQL under `supabase/` with documentation.
@@ -59,5 +61,5 @@ A new chat: read `START_HERE_V1_1.md`, then this page. R-numbers are in `OWNER_R
 ## 6. How a new chat continues
 
 1. Clone the repo, branch `purchase-v1.1-transition`; read `AGENTS.md`, `START_HERE_V1_1.md`, this page.
-2. Pick the next item from §5 (or the owner's new request → next free R-number, currently **R110**).
+2. Pick the next item from §5 (or the owner's new request → next free R-number, currently **R111**).
 3. Build with a patch script under `patches/v1.1.15/`, add tests, run `tests/run_all.sh`, deliver `N_Name.gs.txt` + the dashboard file, record in both registers, push as "waiting for the owner's LIVE check".

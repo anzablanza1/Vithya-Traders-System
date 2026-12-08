@@ -51,4 +51,4 @@ Script Properties (values never in Git): `VT_API_TOKEN`, `VT_SB_KEY`, `VT_PIN_SA
 - Products: Supabase only (sku_master + erp_snapshot + stock_live + purchase_bill_data). Script Property `V11_PRODUCTS_SB` is no longer read.
 - Supabase status: `../../docs/SUPABASE_HEALTH_CHECK_2026-12-04.md` (security fix prepared, not applied). Supabase restructuring = V2.
 - Script Properties on LIVE: `VT_API_TOKEN`, `VT_SB_KEY`, PIN hashes, `VT_PIN_OPS`. Never copy their values into Git.
-- Pending work, decisions and both to-do lists: **`NEXT_STEPS_V1_1.md`**. Next free request number: **R110**.
+- Pending work, decisions and both to-do lists: **`NEXT_STEPS_V1_1.md`**. Next free request number: **R111**.
