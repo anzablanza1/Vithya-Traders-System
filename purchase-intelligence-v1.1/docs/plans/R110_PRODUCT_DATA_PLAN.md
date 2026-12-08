@@ -1,6 +1,6 @@
 # R110 — Product data from Vasy codes only (plan, 8 Dec 2026)
 
-Status: **📝 plan proposed — waiting for the owner's decisions (D1–D5). Nothing built.**
+Status: **📝 plan — owner decided D1, D2, D4, D5 (8 Dec 2026); D3 sub-category plan proposed below, waiting for the final OK. Nothing built.**
 
 ## Owner request (8 Dec 2026)
 "Redo the product data. Ditch the old codes derived from the master sheet and use only the data in Supabase, with the cost,
@@ -50,3 +50,29 @@ the old code (searching one product shows 2 products with 2 codes)."
 ## Not in this change
 - Vasy master rate vs batch rates side by side (R109) — needs Vasy's answer on what the API returns and a batch-rate source.
 - V2 builds its own product data from the raw Vasy extract (Neon); this is the small V1.1 fix until then.
+
+## Owner decisions (8 Dec 2026, 21:16)
+- D1: **Option A** — Products tab rebuilt from Supabase (Vasy codes) only.
+- D2: **Frozen one-time backup** copy of the current Products tab.
+- D3: "I want the sub-category to be updated. What's the plan for that?" → plan below.
+- D4: **Show the Vasy code with "was <old code>"** (display only; PO sheet not rewritten).
+- D5: **No one else uses the old Google master sheet.**
+
+## D3 — sub-category plan (checked 8 Dec 2026)
+Facts:
+- Vasy does keep a sub-category per product (256 sub-categories). Its bulk product lists (products, productlist,
+  products_inventory → erp_snapshot) do NOT include it. It comes only (a) on every purchase bill line (FTP
+  purchase_bill_data / API purchase-item-register) and (b) in Vasy's per-product "product details" call (5 products per
+  call, ~9 s → ~7 hours for all 14,143 codes once). Seen in the V2 raw store (Neon vt-raw-api, raw.responses).
+- Coverage of the 7,364 Vasy products today: latest Vasy bill 2,044 · old sku_master value 3,341 (for codes still in Vasy,
+  it matches the Vasy bill on 1,973 of 1,983 = 99.5%) · Vasy product export 83 · any of these 3,431 (47%).
+- "product details" also returns the batch lines (purchase price, landing cost, MRP per batch) → the same pull feeds R109.
+
+Step 1 — in V1.1.15 (automatic every night): sub-category = latest Vasy purchase bill → Vasy product export → old sku_master
+value (only for codes that still exist in Vasy) → blank. Department (Vasy) is shown too. Product data check gets a
+"no sub-category" filter + Excel, so missing ones can be filled in Vasy; whenever a product is bought again its current Vasy
+sub-category flows in.
+Step 2 — complete and always current, from Vasy itself: the V2 extractor (Neon) pulls "product details" for every product
+once (~7 h), then only new / changed products each night (V1 makes no new Vasy calls — V1 API freeze, 6 Dec). The purchase
+sheet's nightly sync then reads sub-category (and batch rates for R109) from Neon with a read-only login. Needs: the V2
+chat adds the product-details pull; the owner's OK for the purchase sheet to read Neon.
