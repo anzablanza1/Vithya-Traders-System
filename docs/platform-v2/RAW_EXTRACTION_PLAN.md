@@ -188,3 +188,25 @@ Before any trigger is removed: run `whatIsLive()` in the V1 BI project, commit i
 - Cross-checks against V1: FY25-26 sales lines **132,341 = V1 sheet Sales_Items_2526 (132,341)** exactly. FY24-25 57,571 vs Supabase `sales_history` API-2425 57,564 (+7 lines in Vasy now). Customers 2,141 vs the old Supabase `customer_master` 1,784 (the V1 paging bug lost about 360).
 - Stock summary has data for the current FY only; earlier FYs reply "Data not found".
 - Engine note: a `status:false` reply with HTTP 200 is retried up to 3 times (seen with the oversized-limit replies). To be made non-retryable in the next version.
+
+## 14. Stage 3 started (owner approved 2026-12-08 12:13 IST)
+- Owner question "sales lines are already in FTP, why pull?": decided to pull, because (1) FY24-25 is not in FTP, (2) a line-by-line API vs FTP comparison is the evidence for choosing the permanent source, (3) the cost is small (~80 MB stored, ~5 h). It can be dropped after the comparison.
+- Queue: stage3a sales item register (Main by calendar month Apr 2024–7 Dec 2026, whole-day UTC windows as proven in V1; CRI by FY), stage3b purchase register (FY x branch), stage3c sales list (Main by month, CRI by FY; change-date filter, limit 100), stage3d stock transfers FY26-27 + consumption-production FY25-26/26-27. Limit 500 per page (100 for sales list); auto-paging.
+- First run 2026-12-08 06:45 UTC: pages of 500 lines (~670 KB each) in 1–4 s. FY24-25 monthly totals equal the monthly counts of Supabase `sales_history` source API-2425 (e.g. Sep 2024 12,318, Nov 2024 12,055).
+
+## 15. Permanent setup — proposal for discussion (not decided; O1 stays open until the Stage 4 audit)
+Layers, each separate and replaceable:
+1. **Collect.** Vasy API extractor (Neon Function, scheduled), plus the existing FTP loader until the audit decides whether FTP stays.
+2. **Raw store.** Every reply kept as received (`raw.responses`). Retention: keep every distinct reply (sha256 dedupe), prune exact repeats.
+3. **Validate.** Automatic checks after each pull: rows = Vasy totalCount, day/month totals vs previous pull, FTP vs API differences, freshness alerts.
+4. **Clean / staging.** Typed tables built from raw by SQL (one row per bill line, per invoice, per product…), last version wins, GST/non-GST lanes, item-code base.
+5. **Core model.** Sales, purchases, products, customers, suppliers, stock: the single source for every app.
+6. **Apps.** A fast web app (dashboards + purchase workflow) reading the core model, replacing Sheets/HTML files on staff PCs.
+
+Ongoing (incremental) extraction once Stage 3 is verified:
+- Masters (products, customers, suppliers, categories…): full refresh nightly (≈200 calls), or changed-only where Vasy supports it.
+- Sales/purchase registers: re-pull the last 7 days every night (catches edits), last 60 days weekly, and full months monthly for reconciliation.
+- Invoices: `sales_list` filters on **change date**, which suits incremental use: pull "changed since last run" every night.
+- Stock: products_inventory nightly (and intraday if the app needs it).
+
+Decisions still needed (after the audit): FTP vs API as primary source (or API primary + FTP cross-check); one database (Neon or Supabase, both Postgres) and when to move to a paid tier; app hosting; per-invoice detail (`sales_by_id`) scope.
