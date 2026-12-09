@@ -349,3 +349,22 @@ live stock stays correct on the last good base plus sales/purchases since.
 
 **Open.** Branch 31373 has no FTP opening to check; its 13:02 reply (422 vs 426) passed the count
 check and may be a wrong period. Low impact; revisit when that branch matters.
+
+## 26. Why the API stock list differs from Stock Summary (9 Dec 2026)
+
+Checked against the owner's Vasy Stock Summary reports for 2024-25 and 2025-26, the FTP stock
+adjustments (batch-wise) and product createdDate from products-inventory.
+- **One cause:** API − Stock Summary = 2024-25 closing + 2025-26 closing. Holds for 642 of 782
+  active items checked (all KCPL bearings + 1 in 16 of the rest) and 120 of 172 bearing SKUs.
+  No year-end was ever cleared from the batch stock.
+- **Creation date** decides which closings exist: created on/after 1 Apr 2026 → API matches;
+  created 2025-26 → one closing doubled; created 2024-25 → both doubled.
+- **Exception = split batches:** 136 of the 140 items the rule misses had their 1 Apr 2026 opening
+  spread over 2+ batches (bearings: all 52 misses; 70 of 70 single-batch SKUs follow the rule).
+- **Backdated +1 openings:** 3,170 'new' entries of +1, dated 1 Apr 2025, keyed 29 Dec 2025 to
+  31 Mar 2026 by one user, each opening a new batch. They cause the +1 gap between the 2024-25
+  closing and 1 Apr 2025 opening, and items with one are far more likely to have split batches
+  (bearings 94/102 vs 8/70).
+- **Adjustments** are not a driver (present in every scenario; they move both figures equally).
+- Batch-level figures cannot be rebuilt here: the API returns one qty per item, FTP purchases
+  have no batch. Needs Vasy's batch-wise stock report.
