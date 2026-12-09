@@ -324,3 +324,28 @@ Live layer (schema `live`, rebuildable from raw; `live.refresh()` runs on every 
 - Stock Summary base now pulled at **08:30, 13:00, 17:00 IST and nightly** (both branches). Between bases, sales / purchases / transfers are applied every 15 minutes.
 - Stock adjustments have no API report, so they appear at the next base. For adjustments done during the day: **on-demand refresh link** `/refresh-stock?key=<STOCK_REFRESH_KEY>` (extractor v0.7, deployment 11). It queues a Stock Summary pull at priority 15; `live.stock_now` shows Vasy's figure ~10 minutes later. Guarded: no new pull if one is pending or finished less than 10 minutes ago. The key can do nothing else (separate from RUN_KEY). Tested 2026-12-09 10:39 IST: guard message shown correctly.
 - SQL notes: `platform-v2/raw-extract/sql/009_stock_refresh.sql`.
+
+## 25. Stock Summary API returns the last period run in Vasy (9 Dec 2026)
+
+**Finding.** Vasy's `stock_summary` API ignores the `fromDate`/`toDate` we send and returns
+whatever period was last run on the Stock Summary screen in Vasy. Same request body, same token:
+11:40 IST returned this FY (totalCount 10,826); 13:00 returned 9,397 items (the 2025-26 report the
+owner had just run); 13:06 returned 4,108 items, exactly the owner's 2024-25 report. The 13:00
+base refresh therefore put 2024-25 closings into live stock for ~20 minutes.
+
+**Guard (sql/010_stock_summary_guard.sql).** Every stock_summary reply is judged once
+(`raw.stock_summary_check`) before it can feed `live.stock_base`:
+- Main (21024): `openingStock` must equal the 1 Apr opening frozen from FTP in `live.fy_opening`
+  for >= 97% of items where either is non-zero. Good replies: 99.6-100%. 2025-26 reply: 88%.
+  2024-25 reply: 5-9%.
+- Other branches: totalCount within 3% of the last accepted reply.
+Rejected replies stay in `raw.responses` (raw is never altered) but never reach the base.
+`live.stock_base` was rebuilt from accepted replies only; live stock returned to the 11:40 base
+plus movements since.
+
+**Owner action.** After running Stock Summary for an older year in Vasy, run it once more for the
+current year (1 Apr 2026 to today), so the next 08:30/13:00/17:00 refresh is accepted. Until then
+live stock stays correct on the last good base plus sales/purchases since.
+
+**Open.** Branch 31373 has no FTP opening to check; its 13:02 reply (422 vs 426) passed the count
+check and may be a wrong period. Low impact; revisit when that branch matters.
