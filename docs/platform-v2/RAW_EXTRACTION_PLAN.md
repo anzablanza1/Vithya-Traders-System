@@ -251,3 +251,23 @@ Every bill was compared (voucher, line count, total). All match except:
 2. **Dates need one rule**: take sales dates from the `salesDate` timestamp converted to IST; for purchases, the register's `billDate` string is one day early for older bills, so take purchase dates from a timestamp (`purchase_by_id`) or from FTP while it runs.
 3. **Item codes change**: link facts to products by ID, keep item code as a label only.
 4. Suggested direction (for owner decision): **API primary, FTP as a daily cross-check** until the API sync has run clean for a few weeks, then FTP can be retired.
+
+## 18. Decision O1 — API primary, FTP as daily cross-check (owner, 2026-12-09 07:22 IST)
+- **Decided:** the Vasy API is the primary source for the V2 data platform. FTP keeps running unchanged as an independent daily cross-check for a few weeks. If the two keep agreeing (apart from the known differences in §17), FTP can be retired by a later owner decision.
+- Still open: database for the long term (Neon / Supabase), app hosting, `sales_by_id` invoice-detail scope, raw retention policy.
+
+### 18.1 Daily API sync (live from 2026-12-09, extractor v0.5 `noyyal-0.5-daily-sync`, SQL `platform-v2/raw-extract/sql/005_daily_schedule.sql`)
+How it runs: the existing 5-minute tick now calls `raw.enqueue_scheduled()`. Once per IST day, from 23:00 IST, it queues the work below; the tick then works through it at the safe pace (≥ 20 s between calls, quiet 01:00–03:30 IST, stop on HTTP 429). `raw.schedule_log` records each queued day. Off switch, no redeploy: `secure.settings DAILY_SYNC = '0'` (or `EXTRACT_PAUSED = '1'` to stop all calls).
+
+| When | Stage name | Calls queued (both branches 21024 + 31373) | Approx. calls |
+|---|---|---|---|
+| Every night | `nightly-YYYYMMDD` | sales item register + purchase item register for the last 7 days (catches edits); invoice list changed in the last 2 days (overlapping); stock transfers + consumption-production last 7 days; products_inventory (current stock) | ~45, ~20 min |
+| Sunday night, added | `weekly-YYYYMMDD` | both registers for the last 60 days; customers, suppliers, transporters, recipes, additional charges, stock summary FY-to-date; products, category, branch, brand, department, tax, users; productlist on the first Sunday of the month | ~300–440, finishes by early morning |
+
+Tested before going live: functions queued 12 nightly + 24 weekly items for sample dates; every item passed the extractor's allow-list (enabled, read-only, method and path match); the test items were removed.
+
+Also in v0.5: a Vasy reply of HTTP 200 with `status:false` (request rejected, e.g. page limit too large) is now marked `error` at once instead of being retried 3 times.
+
+Storage note: a nightly stock snapshot is about 2 MB stored; registers and invoices add little. At this rate Neon's free 0.5 GB lasts several months; a retention rule (e.g. keep daily stock snapshots 30 days, then month-ends) must be decided before then.
+
+Next (not built yet): the **validate** layer — after each nightly run, automatic checks (rows = Vasy totalCount, every sales-line bill has an invoice, gaps fetched by `sales_by_id`) and the **FTP cross-check** (needs read-only access from Neon to the Supabase FTP tables, or the comparison run from here on request).

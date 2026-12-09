@@ -1,5 +1,5 @@
 // Vithya Traders V2 — raw Vasy API extractor (codename Noyyal) — Neon Function "vtextract"
-// v0.3 (RX-035): queue runner. Read-only. Stores every Vasy reply byte-for-byte in raw.responses.
+// v0.5: nightly/weekly sync queued by raw.enqueue_scheduled() (sql/005). v0.3 (RX-035): queue runner. Read-only. Stores every Vasy reply byte-for-byte in raw.responses.
 // Routes (all except "/" need ?key=<RUN_KEY>):
 //   /ping              connectivity test, no token
 //   /docs              copy Vasy's public API docs into raw.api_docs
@@ -9,7 +9,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { waitUntil } from '@neon/functions';
 import { sql } from './db.js';
 
-const VERSION = 'noyyal-0.4-paging-tick';
+const VERSION = 'noyyal-0.5-daily-sync';
 const VASY_BASE = 'https://api.vasyerp.com';
 const MIN_GAP_MS = 20000;            // >= 20 s between Vasy calls (proven safe pace in V1)
 const RUN_BUDGET_MS = 12.5 * 60000;  // stop starting new calls after 12.5 min (hard limit 15 min)
@@ -132,7 +132,8 @@ async function runStage(stage, runId) {
       break;
     }
     const ok = r.http === 200 && a.api_status !== 'false';
-    const status = ok ? 'done' : (itemAttempt >= MAX_ATTEMPTS || (r.http >= 400 && r.http < 500) ? 'error' : 'pending');
+    // Vasy answers a rejected request with HTTP 200 + status:false (e.g. page limit too big): retrying the same request cannot help
+    const status = ok ? 'done' : (itemAttempt >= MAX_ATTEMPTS || r.http === 200 || (r.http >= 400 && r.http < 500) ? 'error' : 'pending');
     await sql('update raw.queue set attempts=$2, last_http=$3, response_id=$4, status=$5, done_at=case when $5 in (\'done\',\'error\') then now() else null end where id=$1',
       [it.id, itemAttempt, r.http, respId, status]);
     if (ok && it.paginate) await enqueueNextPage(it, a);
@@ -178,9 +179,12 @@ function inQuietWindowIST(d = new Date()) {
 async function tick() {
   if (inQuietWindowIST()) return { skipped: 'quiet window 01:00-03:30 IST (V1 jobs share the token)' };
   if ((await setting('EXTRACT_PAUSED')) === '1') return { skipped: 'EXTRACT_PAUSED=1' };
+  let schedule;
+  try { schedule = (await sql('select raw.enqueue_scheduled() as r'))[0].r; }   // queues the nightly/weekly sync once per IST day after 23:00
+  catch (e) { schedule = 'schedule error: ' + errText(e); }
   const s = await sql("select stage from raw.queue where status='pending' order by id limit 1");
-  if (!s.length) return { skipped: 'queue empty' };
-  return await startRun(s[0].stage);
+  if (!s.length) return { skipped: 'queue empty', schedule };
+  return { schedule, ...(await startRun(s[0].stage)) };
 }
 
 async function startRun(stage) {
