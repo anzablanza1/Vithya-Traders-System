@@ -278,3 +278,9 @@ Next (not built yet): the **validate** layer — after each nightly run, automat
 - Queued `products-detail-full`: 1,414 calls × 10 products (all 14,139 productIds from the products + inventory lists, branch 21024), running from ~08:00 IST.
 - FTP has document types the API does not offer at all (receipts, payments, credit notes, expenses, purchase returns, material inward, stock adjustments, opening balances) → see `DATA_COVERAGE_AND_SYNC_PLAN.md`.
 - Supabase read-only role `vt_ftp_reader` created (owner approved); password pending from owner.
+
+## 20. Daily FTP vs API cross-check (live from 2026-12-09)
+- Link: Neon reads Supabase through `postgres_fdw` (server `ftp_supabase`, Supabase role `vt_ftp_reader`: SELECT only, read-only transactions). FTP tables appear in Neon schema `ftp` (foreign tables, no copy stored). Nothing is written to Supabase.
+- `raw.crosscheck_day(d)`: for IST day d, Main branch, compares bill by bill (lines, amount) FTP `sales_data` / `purchase_bill_data` with the **latest complete API pull covering the whole day** (`raw.api_pulls`). Writes one row per day and document type to `raw.crosscheck`: counts, totals, `only_ftp`, `only_api`, `differ` (bills with different lines/amount), `result` = match / differ / no api pull.
+- Schedule: `raw.enqueue_scheduled()` runs it from **04:00 IST** (FTP lands ~02:30) for the previous 7 days, once the previous night's `nightly-` stage has finished; logged in `raw.schedule_log` kind `crosscheck`. First automatic run: 10 Dec 2026.
+- Test 2026-12-09 on known days reproduced the §17 audit exactly: 16 Sep sales match (116 bills) and purchase flags VTMPUR2627/1089 (FTP 60,710.01 vs API 94,770); 14 Oct both match; 5 Dec sales match, purchase flags VTMPUR2627/1545 (in FTP, created after the API pull).

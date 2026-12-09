@@ -59,4 +59,4 @@ One-off backfills (like today's 1,414-call product details) run in the spare cap
 5. **V3**: our own billing writes into the same core tables; the Vasy feeder is switched off branch by branch.
 
 ## 8. FTP read-only access (owner approved 2026-12-09)
-Supabase role `vt_ftp_reader` created: LOGIN, SELECT on the 24 public tables only, read-only transactions, 60 s statement timeout, max 3 connections, bypasses RLS for reading (tables have RLS on with no policies). **No password yet — the owner sets it** (steps in chat). SQL: `supabase/v2-access/vt_ftp_reader.sql`.
+Supabase role `vt_ftp_reader` created: LOGIN, SELECT on the 24 public tables only, read-only transactions, 60 s statement timeout, max 3 connections, bypasses RLS for reading (tables have RLS on with no policies). Password set by the owner (08:13 IST). Neon side: `postgres_fdw` server `ftp_supabase` (Supabase session pooler, ap-northeast-1, SSL), user mapping for `neondb_owner` (password entered by the owner, 08:16 IST), foreign tables in schema `ftp` (20 FTP tables). SQL: `supabase/v2-access/vt_ftp_reader.sql`, `platform-v2/raw-extract/sql/006_ftp_crosscheck.sql`.
