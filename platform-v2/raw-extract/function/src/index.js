@@ -1,4 +1,5 @@
 // Vithya Traders V2 — raw Vasy API extractor (codename Noyyal) — Neon Function "vtextract"
+// v0.6: one priority-ordered worker for the scheduler, shared call clock, identical replies not stored twice (sql/007).
 // v0.5: nightly/weekly sync queued by raw.enqueue_scheduled() (sql/005). v0.3 (RX-035): queue runner. Read-only. Stores every Vasy reply byte-for-byte in raw.responses.
 // Routes (all except "/" need ?key=<RUN_KEY>):
 //   /ping              connectivity test, no token
@@ -9,7 +10,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { waitUntil } from '@neon/functions';
 import { sql } from './db.js';
 
-const VERSION = 'noyyal-0.5-daily-sync';
+const VERSION = 'noyyal-0.6-priority-live';
 const VASY_BASE = 'https://api.vasyerp.com';
 const MIN_GAP_MS = 20000;            // >= 20 s between Vasy calls (proven safe pace in V1)
 const RUN_BUDGET_MS = 12.5 * 60000;  // stop starting new calls after 12.5 min (hard limit 15 min)
@@ -62,12 +63,16 @@ async function callVasy(item, token) {
 }
 
 async function msSinceLastCall() {
-  const r = await sql("select coalesce(extract(epoch from (now() - max(fetched_at))) * 1000, 999999)::bigint as ms from raw.responses");
-  return Number(r[0].ms);
+  // every Vasy call stamps raw.call_clock (also calls whose identical reply is not stored again)
+  const r = await sql(`select (extract(epoch from (now() - greatest(
+        (select last_call from raw.call_clock where id = 1),
+        (select max(fetched_at) from raw.responses)))) * 1000)::bigint as ms`);
+  return r[0].ms == null ? 999999 : Number(r[0].ms);
 }
+const stampCall = () => sql('update raw.call_clock set last_call = now() where id = 1');
 
 // ---------- queue runner ----------
-async function runStage(stage, runId) {
+async function runStage(stage, runId, anyStage = false) {
   const started = Date.now();
   const token = await setting('VASY_API_TOKEN');
   let calls = 0, stopReason = 'queue empty';
@@ -78,7 +83,7 @@ async function runStage(stage, runId) {
     const next = await sql(
       `select q.id, q.stage, q.endpoint, q.method, q.path, q.query, q.body, q.attempts, q.paginate, e.path_pattern, e.method as reg_method, e.enabled, e.read_only
          from raw.queue q join raw.endpoints e using (endpoint)
-        where q.stage = $1 and q.status = 'pending' order by q.id limit 1`, [stage]);
+        where q.status = 'pending' and ($2::boolean or q.stage = $1) order by q.priority, q.id limit 1`, [stage, anyStage]);
     if (!next.length) break;
     const it = next[0];
     it.query = typeof it.query === 'string' ? JSON.parse(it.query) : it.query;
@@ -104,8 +109,9 @@ async function runStage(stage, runId) {
     const attempt = Number(prev[0].n) + 1;
     const itemAttempt = it.attempts + 1;
     let r;
-    try { r = await callVasy(it, token); }
+    try { r = await callVasy(it, token); await stampCall(); }
     catch (e) {
+      await stampCall();
       await sql('insert into raw.errors(run_id, endpoint, request_params, stage, message) values ($1,$2,$3::jsonb,$4,$5)',
         [runId, it.endpoint, JSON.stringify(params), stage, 'fetch failed: ' + errText(e)]);
       await sql("update raw.queue set attempts=$2, status=case when $2 >= $3 then 'error' else 'pending' end where id=$1", [it.id, itemAttempt, MAX_ATTEMPTS]);
@@ -114,6 +120,20 @@ async function runStage(stage, runId) {
     }
     calls++;
     const a = analyse(r.text);
+    const bodySha = sha256(r.text);
+    // identical reply to the last stored reply of the same request: do not store the body again, just mark it as seen
+    if (r.http === 200 && a.api_status !== 'false') {
+      const last = await sql('select id, body_sha256 from raw.responses where request_key = $1 order by id desc limit 1', [reqKey]);
+      if (last.length && last[0].body_sha256 === bodySha) {
+        await sql('update raw.responses set last_seen_at = now() where id = $1', [last[0].id]);
+        await sql("update raw.queue set attempts=$2, last_http=$3, response_id=$4, status='done', done_at=now(), note=coalesce(note,'')||' [unchanged]' where id=$1",
+          [it.id, itemAttempt, r.http, last[0].id]);
+        if (it.paginate) await enqueueNextPage(it, a);
+        await sql('update raw.runs set calls=$2 where run_id=$1', [runId, calls]);
+        if ((await setting('EXTRACT_PAUSED')) === '1') { stopReason = 'paused by EXTRACT_PAUSED'; break; }
+        continue;
+      }
+    }
     const ins = await sql(
       `insert into raw.responses (run_id, endpoint, branch_id, window_from, window_to, page_offset, page_limit, request_params, request_key, attempt,
                                   http_status, api_status, api_code, api_message, total_count, row_count, body, body_sha256, body_bytes, elapsed_ms)
@@ -123,7 +143,7 @@ async function runStage(stage, runId) {
        pick(it, ['from_date', 'fromDate', 'dateFrom']), pick(it, ['to_date', 'toDate', 'dateTo']),
        num(pick(it, ['offset'])), num(pick(it, ['limit'])),
        JSON.stringify(params), reqKey, attempt, r.http, a.api_status, a.api_code, a.api_message, a.total_count, a.row_count,
-       r.text /* stored exactly as received */, sha256(r.text), Buffer.byteLength(r.text, 'utf8'), r.ms]);
+       r.text /* stored exactly as received */, bodySha, Buffer.byteLength(r.text, 'utf8'), r.ms]);
     const respId = ins[0].id;
 
     if (r.http === 429) {
@@ -182,17 +202,17 @@ async function tick() {
   let schedule;
   try { schedule = (await sql('select raw.enqueue_scheduled() as r'))[0].r; }   // queues the nightly/weekly sync once per IST day after 23:00
   catch (e) { schedule = 'schedule error: ' + errText(e); }
-  const s = await sql("select stage from raw.queue where status='pending' order by id limit 1");
+  const s = await sql("select stage from raw.queue where status='pending' order by priority, id limit 1");
   if (!s.length) return { skipped: 'queue empty', schedule };
-  return { schedule, ...(await startRun(s[0].stage)) };
+  return { schedule, ...(await startRun(s[0].stage, true)) };
 }
 
-async function startRun(stage) {
+async function startRun(stage, anyStage = false) {
   const busy = await sql("select run_id from raw.runs where status='running' and started_at > now() - interval '16 minutes' limit 1");
   if (busy.length) return { started: false, reason: 'another run is still active', run_id: busy[0].run_id };
   const runId = randomUUID();
-  await sql("insert into raw.runs(run_id, runner, stage, status) values ($1,$2,$3,'running')", [runId, 'neon-function:vtextract ' + VERSION, stage]);
-  waitUntil(runStage(stage, runId).catch(async (e) => {
+  await sql("insert into raw.runs(run_id, runner, stage, status) values ($1,$2,$3,'running')", [runId, 'neon-function:vtextract ' + VERSION + (anyStage ? ' (queue by priority)' : ''), stage]);
+  waitUntil(runStage(stage, runId, anyStage).catch(async (e) => {
     await sql("update raw.runs set finished_at=now(), status='failed', notes=$2 where run_id=$1", [runId, 'crash: ' + errText(e)]);
   }));
   return { started: true, run_id: runId, stage, version: VERSION };

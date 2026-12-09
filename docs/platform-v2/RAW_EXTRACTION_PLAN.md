@@ -284,3 +284,25 @@ Next (not built yet): the **validate** layer — after each nightly run, automat
 - `raw.crosscheck_day(d)`: for IST day d, Main branch, compares bill by bill (lines, amount) FTP `sales_data` / `purchase_bill_data` with the **latest complete API pull covering the whole day** (`raw.api_pulls`). Writes one row per day and document type to `raw.crosscheck`: counts, totals, `only_ftp`, `only_api`, `differ` (bills with different lines/amount), `result` = match / differ / no api pull.
 - Schedule: `raw.enqueue_scheduled()` runs it from **04:00 IST** (FTP lands ~02:30) for the previous 7 days, once the previous night's `nightly-` stage has finished; logged in `raw.schedule_log` kind `crosscheck`. First automatic run: 10 Dec 2026.
 - Test 2026-12-09 on known days reproduced the §17 audit exactly: 16 Sep sales match (116 bills) and purchase flags VTMPUR2627/1089 (FTP 60,710.01 vs API 94,770); 14 Oct both match; 5 Dec sales match, purchase flags VTMPUR2627/1545 (in FTP, created after the API pull).
+
+## 21. Intraday sync, near-live stock, price history (owner: "yes proceed", 2026-12-09 08:21 IST)
+Extractor **v0.6 `noyyal-0.6-priority-live`** + SQL `platform-v2/raw-extract/sql/007_intraday_live.sql`.
+
+Engine changes
+- **One worker, priority order.** The scheduler's run takes the next pending item of *any* stage by `raw.queue.priority` (lower first): intraday 10 · snapshot 15 · product-changes 20 · nightly 50 · weekly 60 · backfills 100. Next pages inherit the parent's priority (trigger `raw.queue_priority`). Manual `/run?stage=` still runs one stage only.
+- **Call clock** `raw.call_clock`: every Vasy call stamps it, so the ≥ 20 s gap holds even for calls whose reply is not stored.
+- **Identical replies are not stored twice:** if a reply equals (sha256) the last stored reply of the same request, only `raw.responses.last_seen_at` is updated and the queue item is marked `[unchanged]`. Keeps 15-minute polling cheap in storage.
+
+Schedule (in `raw.enqueue_scheduled()`, every 5-min tick; switches: `secure.settings DAILY_SYNC`, `INTRADAY_SYNC`)
+- **Intraday, 08:30–21:30 IST, one slot per 15 min** (`intraday-YYYYMMDD-HHMI`, `raw.intraday_log`): Main — today's sales lines, purchase lines, stock transfers; products edited today (`products_inventory?fromDate=` = price/name/category changes). CRI the same, hourly. A new slot is skipped while the previous one is still pending. ≈ 17–20 calls/hour.
+- **Product changes:** products edited today whose stored details are older than Vasy's `updatedDate` → `product_details` in batches of 10 (`product-changes-…`).
+- Nightly / weekly / 04:00 cross-check unchanged (§18, §20).
+
+Live layer (schema `live`, rebuildable from raw; `live.refresh()` runs on every tick, incremental by response id)
+- `live.product` — latest details per product: item code, name, department, category, **sub-category**, brand, sub-brand, HSN, tax, purchase price, landing cost, MRP, selling price, margin, Vasy updated time.
+- `live.price_history` — a row whenever purchase price / landing cost / MRP / selling price differs from the previous one seen.
+- `live.stock_snapshot` — latest full stock per branch and product; each page's fetch time is its as-of time.
+- `live.stock_movement` — sales (−qty), purchases (+qty + free qty), transfers (− from branch, + to branch) from recent register pulls; a bill seen again replaces its lines; kept 10 days.
+- **`live.stock_now`** = snapshot qty + movements after the snapshot time, with an `as_of` time.
+- Known limits: stock adjustments, consumption/production and back-dated bills entered after the snapshot are only picked up by the next nightly snapshot; purchases carry a date only (no time); matching is by current item code. ~3,800 Main products already show negative stock in Vasy itself.
+- First refresh test: 543 products (263 with sub-category) from the details pull so far, 28,274 snapshot rows (both branches, 7 Dec snapshot), 3,308 December sales lines. A fresh snapshot (`snapshot-20261209`, priority 15) was queued so today's base is current.
