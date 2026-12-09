@@ -210,3 +210,12 @@ Ongoing (incremental) extraction once Stage 3 is verified:
 - Stock: products_inventory nightly (and intraday if the app needs it).
 
 Decisions still needed (after the audit): FTP vs API as primary source (or API primary + FTP cross-check); one database (Neon or Supabase, both Postgres) and when to move to a paid tier; app hosting; per-invoice detail (`sales_by_id`) scope.
+
+## 16. Stage 3 result (finished 2026-12-08 23:22 IST, checked 2026-12-09 06:45 IST)
+- Queue: stage3a 630 / stage3b 29 / stage3c 620 / stage3d 4 calls, all done. HTTP 429 blocks: 24 during stage3c (sales list) + 1 during the top-up; every one stopped the run and was retried on the next tick. Neon DB **70 MB** (2,298 replies, 467 MB of reply text, about 6.7x compression).
+- **Sales item register: 303,826 lines (Main, 33 months) + 2,036 (CRI, 3 FY) = exactly Vasy's totalCount in every window.**
+- **Purchase item register: 12,305 (Main) + 679 (CRI) = exact.** Stock transfers 3 + 3, consumption-production 5 = exact.
+- Sales list (invoices): 59,703 + 777 distinct salesIds, 0 duplicates. Three Main windows (Jun, Aug, Nov 2026) ended 1–3 short of their first totalCount: the list filters on **last-changed date**, and invoices edited during the ~10 h pull moved out of their window.
+- Top-up stage3e: invoices changed 8 Dec 00:00 → 9 Dec 00:59 UTC (Main 99, CRI 2). Cross-check of every bill in the sales lines against the invoice list found **4 bills skipped by paging** (salesId 108389697 of 4 Jun, 133472121 / 133472681 of 3 Nov, 135196994 of 12 Nov 2026). They were fetched by `sales_by_id`. Every bill in the sales lines now has an invoice record.
+- Learning for the permanent setup: paging the change-date invoice list while staff are editing can skip rows. Daily sync must (a) use change-date windows that overlap, and (b) cross-check invoices against sales-line bills and fetch any gap by ID.
+- Next: Stage 4 audit (read-only). Compare with FTP `sales_data` / `purchase_bill_data` and Supabase `sales_history` FY24-25, field-by-field shape, then the permanent-setup decision.
