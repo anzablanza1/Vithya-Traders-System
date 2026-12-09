@@ -271,3 +271,10 @@ Also in v0.5: a Vasy reply of HTTP 200 with `status:false` (request rejected, e.
 Storage note: a nightly stock snapshot is about 2 MB stored; registers and invoices add little. At this rate Neon's free 0.5 GB lasts several months; a retention rule (e.g. keep daily stock snapshots 30 days, then month-ends) must be decided before then.
 
 Next (not built yet): the **validate** layer — after each nightly run, automatic checks (rows = Vasy totalCount, every sales-line bill has an invoice, gaps fetched by `sales_by_id`) and the **FTP cross-check** (needs read-only access from Neon to the Supabase FTP tables, or the comparison run from here on request).
+
+## 19. Probes and coverage review (2026-12-09 07:45–08:05 IST)
+- `products_inventory` accepts `fromDate`/`toDate`: it returns only products **edited** in the window (7 days → 37 products; today so far → 0). Usable as a product/price change feed; it does not reflect stock movements.
+- `product_details`: 5 and 10 productIds per call work; 20, 50, 100, 300 fail with HTTP 500 "Something went wrong". Replies carry subCategory, subBrand, purchasePrice, landingCost, margin, variants, branch qty, created/updated dates. Product list / stock list have no subCategory.
+- Queued `products-detail-full`: 1,414 calls × 10 products (all 14,139 productIds from the products + inventory lists, branch 21024), running from ~08:00 IST.
+- FTP has document types the API does not offer at all (receipts, payments, credit notes, expenses, purchase returns, material inward, stock adjustments, opening balances) → see `DATA_COVERAGE_AND_SYNC_PLAN.md`.
+- Supabase read-only role `vt_ftp_reader` created (owner approved); password pending from owner.
