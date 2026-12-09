@@ -1,0 +1,6 @@
+-- 009  Stock base at 08:30 / 13:00 / 17:00 IST + on-demand refresh (owner request 2026-12-09 10:37 IST)
+-- raw.enqueue_intraday(): the 08:30 slot now also pulls the Stock Summary (both branches), as do 13:00 and 17:00.
+--   (applied to Neon 2026-12-09; full text = sql/008 version with base_slot covering hour 8 minute 30-44.)
+-- raw.request_stock_refresh(): queues a Stock Summary pull (priority 15) unless one is pending or finished < 10 min ago.
+-- secure.settings STOCK_REFRESH_KEY: key for GET /refresh-stock?key=... (extractor v0.7). It can only start this refresh.
+-- Use: open the link on a phone right after doing stock adjustments; live.stock_now shows Vasy's figure ~10 minutes later.

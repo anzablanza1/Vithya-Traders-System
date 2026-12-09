@@ -1,4 +1,5 @@
 // Vithya Traders V2 — raw Vasy API extractor (codename Noyyal) — Neon Function "vtextract"
+// v0.7: /refresh-stock?key=<STOCK_REFRESH_KEY> starts an on-demand Stock Summary pull (sql/009); that key can do nothing else.
 // v0.6: one priority-ordered worker for the scheduler, shared call clock, identical replies not stored twice (sql/007).
 // v0.5: nightly/weekly sync queued by raw.enqueue_scheduled() (sql/005). v0.3 (RX-035): queue runner. Read-only. Stores every Vasy reply byte-for-byte in raw.responses.
 // Routes (all except "/" need ?key=<RUN_KEY>):
@@ -10,7 +11,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { waitUntil } from '@neon/functions';
 import { sql } from './db.js';
 
-const VERSION = 'noyyal-0.6-priority-live';
+const VERSION = 'noyyal-0.7-stock-refresh';
 const VASY_BASE = 'https://api.vasyerp.com';
 const MIN_GAP_MS = 20000;            // >= 20 s between Vasy calls (proven safe pace in V1)
 const RUN_BUDGET_MS = 12.5 * 60000;  // stop starting new calls after 12.5 min (hard limit 15 min)
@@ -259,6 +260,15 @@ export default {
     if (url.pathname === '/tick' && request.method === 'POST') {
       if (!request.headers.get('x-neon-trigger-invocation-id')) return new Response('forbidden', { status: 403 });
       try { return Response.json(await tick()); } catch (e) { return Response.json({ error: errText(e) }, { status: 500 }); }
+    }
+    if (url.pathname === '/refresh-stock') {
+      const k = await setting('STOCK_REFRESH_KEY');
+      if (!k || url.searchParams.get('key') !== k) return new Response('forbidden', { status: 403 });
+      try {
+        const msg = (await sql('select raw.request_stock_refresh() as r'))[0].r;
+        return new Response('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stock refresh</title>' +
+          '<body style="font-family:system-ui;padding:2rem;font-size:1.2rem">' + msg.replace(/[<>&]/g, '') + '</body>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
+      } catch (e) { return new Response('Could not start the refresh: ' + errText(e), { status: 500 }); }
     }
     const runKey = await setting('RUN_KEY');
     if (!runKey || url.searchParams.get('key') !== runKey) return new Response('forbidden', { status: 403 });
