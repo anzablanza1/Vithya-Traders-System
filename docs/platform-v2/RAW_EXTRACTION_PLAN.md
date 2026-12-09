@@ -219,3 +219,35 @@ Decisions still needed (after the audit): FTP vs API as primary source (or API p
 - Top-up stage3e: invoices changed 8 Dec 00:00 → 9 Dec 00:59 UTC (Main 99, CRI 2). Cross-check of every bill in the sales lines against the invoice list found **4 bills skipped by paging** (salesId 108389697 of 4 Jun, 133472121 / 133472681 of 3 Nov, 135196994 of 12 Nov 2026). They were fetched by `sales_by_id`. Every bill in the sales lines now has an invoice record.
 - Learning for the permanent setup: paging the change-date invoice list while staff are editing can skip rows. Daily sync must (a) use change-date windows that overlap, and (b) cross-check invoices against sales-line bills and fetch any gap by ID.
 - Next: Stage 4 audit (read-only). Compare with FTP `sales_data` / `purchase_bill_data` and Supabase `sales_history` FY24-25, field-by-field shape, then the permanent-setup decision.
+
+## 17. Stage 4 audit — API (Neon) vs FTP (Supabase) vs FY24-25 `sales_history` (read-only, 2026-12-09)
+Method: fingerprints computed separately in each database (md5 of a sorted list of bill|lines|amount, or bill|item|qty|amount), compared month by month, then narrowed by hash buckets down to single bills. Nothing was changed in Vasy, FTP or Supabase.
+
+### 17.1 Sales — FTP `sales_data` vs API sales item register (Main branch)
+- **All 21 months Apr 2025 – 6 Dec 2026 match exactly at bill level**: same bills, line counts, quantities, amounts (API `salesDate` converted to IST).
+- **FTP holds no CRI branch data** (sales or purchases). The API has CRI (2,036 sales lines, 679 purchase lines).
+- Item-level fingerprints differ on 10 days (29 Apr; 2, 12, 15, 25, 28 Sep; 1, 14, 23, 29 Oct 2026). Cause: **item codes renamed in Vasy after the sale.** The API shows today's code, FTP the code at the time of sale; product names are identical. Rule for the core model: join on product/variant **IDs** (FTP has `product_id_db_id` / `varient_id_db_id`; API register lines have no productId, so map via the product master or `sales_by_id`), never on item code.
+- Cost fields: API `purchasePrice` = per-unit cost = FTP `landing_cost`; FTP `purchase_price` is empty; the API also has `profit`. Tax/taxable differ by paisa only; MRP matches.
+
+### 17.2 Sales — Supabase `sales_history` (source API-2425, V1 importer) vs API, FY24-25
+- `sales_history.sales_date` is the **UTC date**. Vasy stamps many bills at 00:00 IST (= 18:30 UTC the previous day; 24,660 Main bills carry this time), so V1 stored those bills **one day early**. Compared on the UTC date, every month Apr 2024 – Mar 2025 matches (bills, lines, quantity, amount); compared on the IST date, May 2024 – Mar 2025 shift by a day at month ends.
+- Consequence: `sales_history`'s "31 Mar 2025" is really **1 Apr 2025 (FY25-26)**: 81 VPOS2526/… and VTMINV25-26/… bills. The API has one more bill that day, **VTMINV25-26/3** (7 lines, ₹34,290.80), missing from `sales_history` (created or edited after the V1 pull). This is the 57,564 → 57,571 line difference.
+- Item-code fingerprints also differ in Sep and Nov 2024: the same rename effect as 17.1.
+- Conclusion: `sales_history` is a correct copy of the API, apart from the one-day date offset and the one missing bill. Any analysis on it must shift dates (+1 day for 00:00 IST bills) or be rebuilt from the raw store.
+
+### 17.3 Purchases — FTP `purchase_bill_data` vs API purchase item register (Main)
+Every bill was compared (voucher, line count, total). All match except:
+| Cause | Bills | What it means |
+|---|---|---|
+| **API `billDate` one day early** for bills up to about Jul 2025 (e.g. PUR24-25/138 API 27/06/2024, FTP 28/06/2024; PUR24-25/175, 176, 197, 198 API 31/07/2024, FTP 01/08/2024) | many (moves bills across month ends: explains every FY24-25 and Apr–Jul 2025 monthly difference and the "API-only Mar 2025" bills) | The register's `billDate` string is formatted in UTC. Bills from Aug 2025 onward match FTP dates. FTP dates are the correct IST dates. |
+| Bills dated 1 Apr 2024 fell outside the FY24-25 window | PUR24-25/19, 20, 22, 42 | Shown by the API as 31/03/2024. Top-up stage3f fetched them: lines and totals identical to FTP. |
+| **Bill edited in Vasy after the FTP export; FTP kept the old copy** | VTMPUR25-26/966 (FTP ₹43,869.29 → API ₹44,224.97), /1090 (55,021.75 → 62,784.75), /1359 (31,253.20 → 37,773.45), /1503 (11,324.00 → 20,388.00); VTMPUR2627/814 (187,426.60 → 188,106.00), /1089 (60,710.01 → 94,770.00) | FTP is a one-time export per day; later edits never reach it. The API shows the current bill. |
+| New bills after the API pull | VTMPUR2627/1545 (5 Dec), /1546 (8 Dec) | FTP is newer; next API pull will have them. |
+- Earlier hypothesis "FTP has deleted bills" (Aug 2024) is **withdrawn**: those were the date offset.
+- API purchase lines carry `purchaseId`, `contactId`, `landingCost` (per unit, incl. tax), `mrp`, `sellingPrice`, `taxableAmount`, `totalBillAmount`. FTP adds `inward_no`, `po_no`, product IDs and additional-charge fields.
+
+### 17.4 What this means for the permanent source (input to decision O1)
+1. **The API is complete and current**: every FTP bill is in the API, the API also has CRI and FY24-25, and it reflects later edits. FTP silently keeps stale copies of edited bills.
+2. **Dates need one rule**: take sales dates from the `salesDate` timestamp converted to IST; for purchases, the register's `billDate` string is one day early for older bills, so take purchase dates from a timestamp (`purchase_by_id`) or from FTP while it runs.
+3. **Item codes change**: link facts to products by ID, keep item code as a label only.
+4. Suggested direction (for owner decision): **API primary, FTP as a daily cross-check** until the API sync has run clean for a few weeks, then FTP can be retired.
